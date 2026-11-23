@@ -18,84 +18,84 @@
 
 ---
 
-### `S02` · 1. Tema e Motivação [0.5] — *Abertura do Mercado Livre e a lacuna de decisão para PMEs* (`0:30–1:10` · 40s)
+### `S02` · 1. Tema e Motivação — *Abertura do Mercado Livre e a lacuna de decisão para PMEs* (`0:30–1:10` · 40s)
 **Direção de cena:** Apontar para os indicadores da CCEE e para a linha regulatória até 2027/2028.
 
-> No critério 1, Tema e Motivação: pela Portaria MME 50/2022 e pela Resolução 1.000 da ANEEL, empresas do Grupo A com pelo menos 30 quilowatts já podem migrar ao Mercado Livre. Segundo a CCEE, foram 21.707 migrações em 2025 — 49,5% em serviços e comércio — e mais de 70% via modelo varejista no primeiro trimestre de 2026. Existem 72 mil PMEs elegíveis no cativo, e a Lei 15.269/2025 abrirá a baixa tensão em 2027 e 2028. Para a Computação, o desafio é normalizar faturas de 104 distribuidoras em cálculo determinístico e auditável.
+> No critério 1, Tema e Motivação: pela Portaria MME 50/2022 e pela Resolução 1.000 da ANEEL, empresas do Grupo A com pelo menos 30 quilowatts já podem migrar ao Mercado Livre. Segundo a CCEE, foram 21.707 migrações em 2025 — 49,5% em serviços e comércio. No primeiro trimestre de 2026, o ritmo caiu 36,5%: a porta abriu, mas a maioria ainda não atravessou. Existem 72 mil PMEs elegíveis ainda no cativo, e a Lei 15.269/2025 abrirá a baixa tensão em 2027 e 2028. Para a Computação, o desafio é normalizar faturas de 104 distribuidoras em cálculo determinístico e auditável.
 
 ---
 
-### `S03` · 2. Problema Tratado [0.5] — *Assimetria informacional, propostas incomparáveis e conflito de agência* (`1:10–1:50` · 40s)
+### `S03` · 2. Problema Tratado — *Assimetria informacional, propostas incomparáveis e conflito de agência* (`1:10–1:50` · 40s)
 **Direção de cena:** Destacar os quatro cards de dor, a nota metodológica do VOC e o card da Padaria Horizonte.
 
 > No critério 2, Problema Tratado: a PME enfrenta quatro travas na contratação. Primeiro, propostas vêm em réguas incompatíveis: reais por megawatt-hora, percentual de desconto só na energia ou tarifa por quilowatt-hora em geração distribuída. Segundo, surgem fatura dupla e multas de fidelidade após assinar, sinal qualitativo que observamos no Reclame Aqui. Terceiro, comissões de 5 a 10 mil reais geram conflito de agência. Para conduzir toda a demonstração, usamos o caso âncora da Padaria Horizonte: unidade Cemig A4, 12.480 quilowatts-hora, 75 quilowatts e conta cativa de 10.920 reais por mês.
 
 ---
 
-### `S04` · 3. Estado da Arte [0.5] — *Literatura científica, regulação vigente e tese de integração contínua* (`1:50–2:35` · 45s)
+### `S04` · 3. Estado da Arte — *Literatura científica, regulação vigente e tese de integração contínua* (`1:50–2:35` · 45s)
 **Direção de cena:** Percorrer as três colunas: literatura científica, marcos regulatórios e benchmarks com a tese de lacuna.
 
 > No critério 3, Estado da Arte: estudos em periódicos como Renewable and Sustainable Energy Reviews — Sousa, Capper, Gunarathna e Schwidtal — mostram que plataformas energéticas falham por baixa interoperabilidade, custos de rede ocultos e falta de auditoria pós-adesão. No Brasil, além da Consulta Pública 07/2025 da ANEEL sobre Open Energy, o artigo 10 do Decreto 13.097/2026 prevê um comparador público de preços na CCEE. Isso comoditiza vitrines simples como as atuais. Por isso, nossa tese de lacuna aposta em integração contínua: Passaporte Energético, comparação All-In auditável, workflow de migração e conferência mensal das faturas.
 
 ---
 
-### `S05` · 4. Plano de Projeto e Resultados [0.5] — *6 Épicos, 28 User Stories e arquitetura de 4 portais RBAC* (`2:35–3:15` · 40s)
+### `S05` · 4. Plano de Projeto e Resultados — *6 Épicos, 28 User Stories e arquitetura de 4 portais RBAC* (`2:35–3:15` · 40s)
 **Direção de cena:** Mostrar os seis épicos, a topologia do monorepo e os quatro resultados mensuráveis (`R1`–`R4`).
 
 > No critério 4, Plano de Projeto: organizamos o backlog desde a N1 em 6 épicos e 28 user stories, cobrindo desde o intake e Passaporte Energético até auditoria mensal e os 4 portais RBAC — Consumidor, Comercializadora, Usina e Admin. A arquitetura alvo separa um monorepo TypeScript com Next.js 16, domínio puro compartilhado, contratos validados por Ajv e OpenAPI, e fundação transacional NestJS com PostgreSQL e worker Outbox. Os quatro resultados esperados em Computação I são: jornada demonstrativa no ar, motor All-In 100% coberto por testes, controles OWASP e RLS validados, e escuta de campo real.
 
 ---
 
-### `S06` · 5. Cronograma Atualizado [0.5] — *Execução realizada (ago–nov/2026) vs. roadmap de Projetos II* (`3:15–3:50` · 35s)
+### `S06` · 5. Cronograma Atualizado — *Execução realizada (ago–nov/2026) vs. roadmap de Projetos II* (`3:15–3:50` · 35s)
 **Direção de cena:** Contrastar os quatro blocos verdes realizados até 19/11 com o bloco âmbar de Projetos II (fev–jun/2027).
 
 > No critério 5, Cronograma Atualizado: entre 10 de agosto e 19 de novembro concluímos quatro marcos. Fechamos discovery e estado da arte até setembro, o plano N1 no fim de setembro e a primeira versão do MVP em outubro. No último ciclo unificamos site e rotas em Next.js 16, instrumentamos PostHog em opt-in, consolidamos a matriz OWASP ASVS L1, alcançamos 76 testes e fizemos duas entrevistas no WhatsApp. Para Projetos II, entre fevereiro e junho de 2027, ficam OIDC com 4 portais, matching persistido no Brasil e campo ampliado.
 
 ---
 
-### `S07` · 6. Conceitos e Tecnologias [1.0] — *Decisões de engenharia: zero type drift, RLS e Outbox* (`3:50–4:35` · 45s)
+### `S07` · 6. Conceitos e Tecnologias — *Decisões de engenharia: zero type drift, RLS e Outbox* (`3:50–4:35` · 45s)
 **Direção de cena:** Percorrer os seis blocos de decisão técnica destacando por que TypeScript de ponta a ponta elimina *type drift*.
 
 > No critério 6, Conceitos e Tecnologias: combinamos SDD, BDD e TDD com arquitetura em camadas e Ports and Adapters. A decisão central foi usar TypeScript único no frontend, no domínio e nos serviços. Como regras da ANEEL mudam com frequência, evitar Python ou Go no backend elimina type drift entre navegador e API, mantendo cold start de cerca de 50 milissegundos na Vercel. No banco adotamos PostgreSQL com Row-Level Security e PGlite em memória para testes rápidos. Para mensageria assíncrona aplicamos Outbox Pattern com FOR UPDATE SKIP LOCKED e Dead-Letter Queue, além de Gemini 2.5 Flash e PostHog opt-in.
 
 ---
 
-### `S08` · 7. Desenvolvimento (1/2) [1.0] — *Código real: isolamento por tenant (RLS) e fluxo OCR de faturas* (`4:35–5:20` · 45s)
+### `S08` · 7. Desenvolvimento (1/2) — *Código real: isolamento por tenant (RLS) e fluxo OCR de faturas* (`4:35–5:20` · 45s)
 **Direção de cena:** Apontar à esquerda para `tenant.guard.ts` e `postgres-tenant-database.ts`; à direita, para `/api/extract-invoice` e `step-invoice-review.tsx`.
 
 > No critério 7, Desenvolvimento, parte 1: à esquerda vemos o código real de isolamento multitenant. O TenantGuard valida os identificadores da requisição e o PostgresTenantDatabase executa set_config de app.organization_id dentro de cada transação BEGIN, ativando as políticas RLS. Com total transparência: hoje os headers x-organization-id e x-user-id simulam o contexto pós-login e darão lugar a OIDC com MFA e aos 4 portais em Projetos II. À direita está o fluxo OCR: a rota valida o MIME type, chama o Gemini 2.5 Flash ou aciona o fallback da Padaria Horizonte, exigindo conferência humana antes do cálculo. Também mapeamos a unificação das rotas e assinatura SigV4 no S3.
 
 ---
 
-### `S09` · 7. Desenvolvimento (2/2) [1.0] — *Jornada de 5 etapas no ar (milet.vercel.app/diagnostico?demo=1)* (`5:20–6:05` · 45s)
+### `S09` · 7. Desenvolvimento (2/2) — *Jornada de 5 etapas no ar (milet.vercel.app/diagnostico?demo=1)* (`5:20–6:05` · 45s)
 **Direção de cena:** Indicar as 5 etapas, o código de `normalizeProposal`/`rankProposals` e os dois prints da interface em produção demo.
 
 > Na segunda parte de Desenvolvimento, mostramos a jornada de 5 etapas publicada em milet.vercel.app/diagnostico em modo demo. O fluxo passa por triagem, upload OCR, conferência do Passaporte Energético, diagnóstico das três rotas — Mercado Livre, Geração Distribuída e Solar Local — e comparação final. Como mostra o trecho real de energy-engine.ts, evaluateEligibility verifica demanda de pelo menos 30 quilowatts ou Grupo A para habilitar o Mercado Livre. Depois, normalizeProposal e rankProposals somam todas as parcelas de custo e ordenam do menor ao maior valor mensal, usando exatamente a mesma função no navegador e nos testes.
 
 ---
 
-### `S10` · 8. Segurança [1.0] — *OWASP ASVS 5.0.0 L1, Top 10:2025 e LLM Security no código* (`6:05–6:50` · 45s)
+### `S10` · 8. Segurança — *OWASP ASVS 5.0.0 L1, Top 10:2025 e LLM Security no código* (`6:05–6:50` · 45s)
 **Direção de cena:** Apontar para os quatro cards com trechos reais e para o callout coral de backlog obrigatório.
 
 > No critério 8, Segurança: alinhamos nossos controles a OWASP ASVS 5.0.0 Nível 1, Top 10 e LLM Top 10 de 2025. No middleware aplicamos cabeçalhos estritos com nosniff, frame DENY e CSP default-src none. No PostgreSQL, além de RLS sob role sem superusuário, o trigger reject_audit_mutation garante auditoria imutável contra UPDATE e DELETE. Contra XSS em saída de LLM, api/v1/intakes aplica escapeHtml, verificado por teste automatizado com injeção de script e img onerror. Também garantimos modo fail-closed em erro 503 e rate limit de 3 requisições por 15 minutos, com backlog explícito para OIDC, SigV4 com antivírus, Redis e DPA LGPD.
 
 ---
 
-### `S11` · 9. Validação [2.0] — *76 testes automatizados e 2 entrevistas reais via WhatsApp* (`6:50–7:50` · 60s)
+### `S11` · 9. Validação — *76 testes automatizados e 2 entrevistas reais via WhatsApp* (`6:50–7:50` · 60s)
 **Direção de cena:** Detalhar à esquerda os 76 testes (`11 + 28 + 5 + 32`); à direita, as duas entrevistas reais (e o print anonimizado) e o status real de PostHog/`EXP-01`.
 
 > No critério 9, Validação: apresentamos dois eixos estritamente verificados. No eixo automatizado, todos os 76 testes passam com saída zero, junto a typecheck e check: são 11 testes do legado estático, 28 da fundação incluindo 5 testes de RLS e triggers no PGlite, 5 testes das rotas serverless e 32 testes Vitest no Next.js com 100% de cobertura em 6 módulos de src. No campo, fizemos duas entrevistas reais via WhatsApp, omitindo contatos pela LGPD. Na demanda, Guilherme, da Dacoli Alimentos em Porto Feliz, controla energia em planilha, já tem solar, ignorou propostas e pediu auditoria para conferir se as placas entregam o prometido. Na oferta, a CGC Energia, em São José do Rio Preto, alertou que o vendedor some após ganhar comissão e condicionou o piloto à curadoria de atendimento. PostHog e o teste EXP-01 estão prontos em código, mas coleta real fica para Projetos II.
 
 ---
 
-### `S12` · 10. Resultados [2.0] — *Comparativo All-In na Padaria Horizonte e entregáveis do MVP* (`7:50–8:55` · 65s)
+### `S12` · 10. Resultados — *Comparativo All-In na Padaria Horizonte e entregáveis do MVP* (`7:50–8:55` · 65s)
 **Direção de cena:** Mostrar o print `diag-04-propostas.png` e percorrer linha a linha a tabela de comparação All-In da Padaria Horizonte.
 
 > No critério 10, Resultados: vemos a saída completa da Padaria Horizonte na Etapa 5, partindo do baseline cativo de 10.920 reais por mês na Cemig A4. Se somarmos apenas fio residual, energia, serviço Milet fixo de 190 reais e tributos, a Serra Clara totaliza 9.520 reais por mês — parecendo 200 reais mais barata que a Alvorada, que fecha em 9.720 reais. Porém, ao incluir na régua All-In a garantia bancária obrigatória de 420 reais por mês, a Serra Clara sobe para 9.940 reais e perde a liderança. O motor coloca a Alvorada em primeiro lugar, com economia líquida de 1.200 reais por mês, ou 11%, equivalente a 14.400 reais por ano. Além do MVP, da fundação PGlite e da matriz OWASP, a entrevista da Dacoli já originou o card US-021 no roadmap para auditar créditos solares na fatura.
 
 ---
 
-### `S13` · 11. Conclusão e Próximos Passos [0.5] — *Contribuição técnica entregue e lacunas mapeadas para Projetos II* (`8:55–10:00` · 65s)
+### `S13` · 11. Conclusão e Próximos Passos — *Contribuição técnica entregue e lacunas mapeadas para Projetos II* (`8:55–10:00` · 65s)
 **Direção de cena:** Sintetizar as 4 contribuições, apresentar os 4 blocos de lacunas (`A`–`D`) e encerrar agradecendo a banca (deixando `S14` pronto para a arguição).
 
 > Para concluir no critério 11: entregamos quatro contribuições técnicas comprovadas — núcleo TypeScript sem type drift com 100% de cobertura nos módulos testados, segurança desde a fundação validada em 76 testes, demonstração reproduzível da Padaria Horizonte no ar e escuta de campo que já alimentou o roadmap. Com igual rigor, mapeamos quatro blocos de lacunas para Projetos II entre fevereiro e junho de 2027. No bloco A: autenticação OIDC com MFA, 4 portais RBAC e matching-engine. No bloco B: unificação das APIs, PostgreSQL no Brasil, S3 com SigV4 e antivírus, e Redis. No bloco C: integração ANEEL e CCEE, schema unificado no Gemini e corpus de faturas B2B. No bloco D: ampliar o campo para 10 ou mais PMEs, 5 comercializadoras, cartas de intenção, DPA LGPD e 14 dias de experimento A/B no PostHog. Muito obrigado, professor Rodrigo e banca; abro o apêndice para a arguição técnica.
