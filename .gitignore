@@ -51,3 +51,12 @@ supernova/*.pdf
 
 .vercel
 .env*
+
+# HyperFrames: render output (MP4) and CLI cache/artifacts
+academico/n2/projetos-empreendedores/pitch-video/renders/
+academico/n2/projetos-empreendedores/pitch-video/.hyperframes/
+
+# Material do vídeo da N2 (Projetos Empreendedores): não versionar
+/IMG-0*.png
+academico/n2/projetos-empreendedores/pitch-video/
+academico/n2/projetos-empreendedores/roteiro-pitch-video-n2.md
