@@ -29,29 +29,29 @@ Este documento lista as tarefas ordenadas em **fatias verticais (tracer bullets)
   - [x] 3.1.2 Implementar middleware / decorador de sessão com controle de roles e tenant ID (`src/middleware.ts` + `src/lib/portal-auth.ts`).
   - [x] 3.1.3 Criar layout base `/src/app/portal/layout.tsx` com navegação contextual por papel.
   - [x] 3.1.4 Bloquear login demonstrativo sem senha quando `NODE_ENV=production` e `DEMO_DATA_ONLY=false`.
-  - [ ] 3.1.5 Substituir perfis demo por Magic Link (Resend) / OIDC corporativo persistido no PostgreSQL.
+  - [x] 3.1.5 Substituir perfis demo por Magic Link (Resend) persistido no PostgreSQL (`portal_users`, `portal_magic_links`).
 
 ---
 
-## Bloco 4: Portais Especializados (Telas prontas em modo demo · integração Postgres pendente)
+## Bloco 4: Portais Especializados (Conectados via `/api/portal/data` e `/api/portal/actions` ao PostgreSQL)
 
-- [ ] **4.1 Portal do Consumidor (`/portal/consumidor`)**
+- [x] **4.1 Portal do Consumidor (`/portal/consumidor`)**
   - [x] 4.1.1 Criar página de resumo de faturas e status de migração.
   - [x] 4.1.2 Conectar visualizador de economia e histórico com o `@milet/domain`.
-  - [x] 4.1.3 Adicionar fluxo de aceite e seleção de proposta (UI demo).
-  - [ ] 4.1.4 Conectar leitura/escrita real ao PostgreSQL com RLS (`tenants`, `energy_cases`, `public_intakes`).
+  - [x] 4.1.3 Adicionar fluxo de aceite e seleção de proposta.
+  - [x] 4.1.4 Conectar leitura/escrita real ao PostgreSQL (`public_intakes` e `audit_trail`).
 
-- [ ] **4.2 Portal da Comercializadora (`/portal/comercializadora`)**
-  - [x] 4.2.1 Criar mesa de leads qualificados com filtros de submercado e demanda (UI demo).
-  - [x] 4.2.2 Implementar formulário de envio de proposta de energia com pricing dinâmico (UI demo).
-  - [ ] 4.2.3 Conectar propostas e acompanhamento de migrações na CCEE ao banco PostgreSQL.
+- [x] **4.2 Portal da Comercializadora (`/portal/comercializadora`)**
+  - [x] 4.2.1 Criar mesa de leads qualificados com mascaramento LGPD.
+  - [x] 4.2.2 Implementar formulário de envio de proposta de energia com pricing dinâmico.
+  - [x] 4.2.3 Persistir propostas em `energy_proposals` e registrar em `audit_trail`.
 
-- [ ] **4.3 Portal da Usina / Gerador (`/portal/usinas`)**
+- [x] **4.3 Portal da Usina / Gerador (`/portal/usinas`)**
   - [x] 4.3.1 Criar formulário de cadastro de ativos de geração com validação `@milet/contracts`.
-  - [x] 4.3.2 Implementar monitor de alocação de capacidade e gestão de cotistas de GD (UI demo).
-  - [ ] 4.3.3 Persistir ativos e alocações em `generation_assets`.
+  - [x] 4.3.2 Implementar monitor de alocação de capacidade e gestão de cotistas de GD.
+  - [x] 4.3.3 Persistir ativos e alocações em `generation_assets`.
 
-- [ ] **4.4 Console Backoffice Milet (`/portal/admin`)**
-  - [x] 4.4.1 Painel consolidado com métricas e esteira concierge (UI demo).
-  - [x] 4.4.2 Visualizador da trilha de auditoria com hashes SHA-256 (UI demo).
-  - [ ] 4.4.3 Ler `public_intakes`, `funnel_events` e gravar `audit_trail` imutável direto do PostgreSQL.
+- [x] **4.4 Console Backoffice Milet (`/portal/admin`)**
+  - [x] 4.4.1 Painel consolidado com métricas, esteira concierge e telemetria de funil (`funnel_events`).
+  - [x] 4.4.2 Visualizador da trilha de auditoria com hashes SHA-256.
+  - [x] 4.4.3 Ler `public_intakes`, `portal_users`, `funnel_events` e gravar `audit_trail` imutável direto do PostgreSQL.

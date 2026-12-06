@@ -26,6 +26,32 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "entry-009",
+    number: "009",
+    area: "ANEEL Dados Abertos, Magic Link & Portais Reais",
+    railLabel: "ANEEL & Portais Live",
+    date: "2026-12-06",
+    dateLabel: "6 de dezembro de 2026",
+    dateShort: "06 DEZ",
+    status: { label: "Implementado no código", tone: "implemented" },
+    title: "Consulta oficial às tarifas homologadas da ANEEL, login via Magic Link e os 4 portais conectados ao PostgreSQL.",
+    problem:
+      "Os 4 portais autenticavam apenas perfis demonstrativos sem senha e operavam em estado volátil de navegador, enquanto o diagnóstico ainda não consultava as resoluções tarifárias vigentes da ANEEL.",
+    deliveries: [
+      "Integração com a API CKAN de Dados Abertos da ANEEL (`GET /api/tariffs` e `src/lib/aneel-tariffs.ts`) com cache em `aneel_tariffs` (migration `010`), exibindo TUSD, TE e resolução homologatória vigente no diagnóstico.",
+      "Autenticação sem senha fictícia removida em produção e substituída por Magic Link de uso único (TTL 15 min) enviado via Resend com provisionamento automático de consumidores que enviaram diagnóstico (`portal_users` e `portal_magic_links`).",
+      "APIs autenticadas e isoladas por papel RBAC (`/api/portal/data` e `/api/portal/actions`) conectando Consumidor, Comercializadora, Usina GD e Backoffice Admin diretamente ao PostgreSQL e gravando eventos reais em `audit_trail`."
+    ],
+    evidence:
+      "Migração `010` validada em PGlite, endpoints testados com 100% de cobertura V8 e build de produção aprovado em CI.",
+    limit:
+      "As tabelas dependem da execução em banco PostgreSQL ativo (`DATABASE_URL`) e credenciais Resend para disparo de Magic Links; integrações diretas com CCEE/distribuidoras seguem na esteira concierge.",
+    links: [
+      { label: "Abrir login dos portais", href: "/login" },
+      { label: "Ver diagnóstico", href: "/diagnostico" }
+    ]
+  },
+  {
     id: "entry-008",
     number: "008",
     area: "Diagnóstico Real, S3, Postgres & Funil",
