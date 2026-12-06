@@ -62,6 +62,7 @@ const PROFILE_CARDS: readonly ProfileCard[] = [
 export default function PortalLoginPage() {
   const [selectedEmail, setSelectedEmail] = useState<string>(PROFILE_CARDS[0]!.email);
   const [nextPath, setNextPath] = useState<string | null>(null);
+  const [demoAuthEnabled, setDemoAuthEnabled] = useState<boolean>(true);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -71,6 +72,15 @@ export default function PortalLoginPage() {
     if (nextParam && nextParam.startsWith("/portal/")) {
       setNextPath(nextParam);
     }
+
+    fetch("/api/portal/session")
+      .then((res) => (res.ok || res.status === 401 ? res.json() : null))
+      .then((data) => {
+        if (data && typeof data.demoAuthEnabled === "boolean") {
+          setDemoAuthEnabled(data.demoAuthEnabled);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const handleLogin = async (emailToUse: string) => {
@@ -119,6 +129,15 @@ export default function PortalLoginPage() {
             Acesso protegido por sessão assinada em cookie <code className="font-mono text-xs px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)]">HttpOnly</code> (HMAC-SHA256) e middleware RBAC por papel. Estrutura pronta para integração OIDC/SSO e MFA em produção.
           </p>
         </div>
+
+        {!demoAuthEnabled ? (
+          <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs flex items-center gap-2.5 text-rose-700 dark:text-rose-300">
+            <Lock weight="fill" className="w-4 h-4 shrink-0" />
+            <span>
+              Login demonstrativo sem senha bloqueado neste ambiente de produção (<code className="font-mono">DEMO_DATA_ONLY=false</code>). Use o <Link href="/diagnostico" className="underline font-semibold">diagnóstico público</Link> ou aguarde a ativação OIDC/Magic Link.
+            </span>
+          </div>
+        ) : null}
 
         {nextPath ? (
           <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs flex items-center gap-2.5 text-amber-800 dark:text-amber-200">
@@ -190,8 +209,8 @@ export default function PortalLoginPage() {
 
             <button
               type="submit"
-              disabled={isSubmitting}
-              className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold text-white milet-amber-gradient shadow-sm hover:brightness-105 transition-all cursor-pointer disabled:opacity-60"
+              disabled={isSubmitting || !demoAuthEnabled}
+              className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold text-white milet-amber-gradient shadow-sm hover:brightness-105 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <span>{isSubmitting ? "Autenticando..." : "Entrar no Portal"}</span>
               <ArrowRight weight="bold" className="w-4 h-4" />

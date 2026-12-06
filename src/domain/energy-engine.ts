@@ -144,3 +144,165 @@ export function evaluateEligibility(invoice: InvoiceInput): EligibilityResult[] 
     }
   ];
 }
+
+export interface ExtractedInvoiceSanityResult {
+  valid: boolean;
+  invoice: (InvoiceInput & { confidence: number }) | null;
+  warnings: string[];
+}
+
+/**
+ * Valida e normaliza a saída estruturada do OCR multimodal com checagens matemáticas do setor elétrico.
+ */
+export function sanitizeAndCheckExtractedInvoice(
+  raw: Record<string, unknown> | null | undefined
+): ExtractedInvoiceSanityResult {
+  if (!raw || typeof raw !== "object") {
+    return { valid: false, invoice: null, warnings: ["Resposta vazia da leitura."] };
+  }
+
+  const distributor = typeof raw.distributor === "string" ? raw.distributor.trim() : "";
+  const consumptionKwh = Number(raw.consumptionKwh);
+  const total = Number(raw.total);
+  const rawPeriod = typeof raw.period === "string" ? raw.period.trim() : "";
+  const period = /^\d{4}-\d{2}$/.test(rawPeriod) ? rawPeriod : new Date().toISOString().slice(0, 7);
+  const rawVoltage = typeof raw.voltageGroup === "string" ? raw.voltageGroup.trim().toUpperCase() : "A4";
+  const voltageGroup = /^[AB][1-4S]?$/.test(rawVoltage) ? rawVoltage : "A4";
+  const rawDemand = Number(raw.contractedDemandKw);
+  const contractedDemandKw = voltageGroup.startsWith("B")
+    ? 0
+    : Number.isFinite(rawDemand) && rawDemand > 0
+      ? rawDemand
+      : 0;
+
+  if (!distributor || !Number.isFinite(consumptionKwh) || consumptionKwh <= 0 || !Number.isFinite(total) || total <= 0) {
+    return {
+      valid: false,
+      invoice: null,
+      warnings: ["Distribuidora, consumo (kWh) ou valor total ausentes ou inválidos."]
+    };
+  }
+
+  const warnings: string[] = [];
+  const impliedRate = total / consumptionKwh;
+  if (impliedRate < 0.25 || impliedRate > 2.5) {
+    warnings.push(
+      `Tarifa média implícita atípica (R$ ${impliedRate.toFixed(2).replace(".", ",")}/kWh). Confira consumo e valor total.`
+    );
+  }
+  if (voltageGroup.startsWith("A") && contractedDemandKw === 0) {
+    warnings.push("Fatura classificada no Grupo A sem demanda contratada identificada; confirme o valor em kW.");
+  }
+
+  const rawConfidence = Number(raw.confidence);
+  let confidence = Number.isFinite(rawConfidence) && rawConfidence > 0 && rawConfidence <= 1 ? rawConfidence : 0.85;
+  if (warnings.length > 0 && confidence > 0.75) {
+    confidence = 0.75;
+  }
+
+  return {
+    valid: true,
+    warnings,
+    invoice: {
+      distributor,
+      period,
+      consumptionKwh,
+      total,
+      contractedDemandKw,
+      voltageGroup,
+      tariffFlag: typeof raw.tariffFlag === "string" && raw.tariffFlag.trim() ? raw.tariffFlag.trim() : undefined,
+      tariffModality:
+        typeof raw.tariffModality === "string" && raw.tariffModality.trim()
+          ? raw.tariffModality.trim()
+          : undefined,
+      confidence
+    }
+  };
+}
+
+/**
+ * Gera cenários comparativos proporcionais à fatura real do consumidor (sem valores hardcoded fixos),
+ * preservando a taxa da Milet transparente e ordenando pelo menor custo total All-In.
+ */
+export function buildDynamicProposalsForInvoice(invoice: InvoiceInput): NormalizedProposal[] {
+  const baselineTotal = invoice.total > 0 ? invoice.total : 10920;
+  const kwh = invoice.consumptionKwh > 0 ? invoice.consumptionKwh : 12480;
+  const isGroupA = (invoice.voltageGroup || "A4").toUpperCase().startsWith("A") || (invoice.contractedDemandKw ?? 0) >= 30;
+  const miletService = Math.max(120, Math.min(950, Math.round((kwh * 0.015) / 10) * 10));
+
+  const proposals: ProposalInput[] = [];
+
+  if (isGroupA) {
+    const residualBill = Math.round(baselineTotal * 0.27);
+    const supplierAcl = Math.round(baselineTotal * 0.455);
+    const taxesAcl = Math.round(baselineTotal * 0.145);
+
+    proposals.push({
+      id: "PROP-ACL-INCENTIVADA",
+      supplier: "Cenário Mercado Livre · Energia Incentivada 50%",
+      route: "Mercado livre",
+      termMonths: 36,
+      renewable: "Incentivada 50%",
+      adjustment: "IPCA anual",
+      risk: "Baixo",
+      missing: [],
+      costs: {
+        residualBill,
+        supplier: supplierAcl,
+        miletService,
+        taxes: taxesAcl,
+        financing: 0
+      },
+      remuneration: `Serviço Milet: ${formatCurrencyBRL(miletService)}/mês explícito em todas as rotas. Estimativa sobre ${kwh.toLocaleString("pt-BR")} kWh/mês.`
+    });
+
+    const residualAlt = Math.round(baselineTotal * 0.26);
+    const supplierAlt = Math.round(baselineTotal * 0.465);
+    const taxesAlt = Math.round(baselineTotal * 0.145);
+    const guaranteeAlt = Math.round(baselineTotal * 0.028);
+
+    proposals.push({
+      id: "PROP-ACL-CONVENCIONAL",
+      supplier: "Cenário Mercado Livre · Curto Prazo + Garantia",
+      route: "Mercado livre",
+      termMonths: 24,
+      renewable: "Convencional",
+      adjustment: "IPCA anual",
+      risk: "Revisar garantia",
+      missing: ["Garantia Bancária / Caução"],
+      costs: {
+        residualBill: residualAlt,
+        supplier: supplierAlt,
+        miletService,
+        taxes: taxesAlt,
+        financing: guaranteeAlt
+      },
+      remuneration: `Serviço Milet: ${formatCurrencyBRL(miletService)}/mês explícito. Inclui provisão estimada de garantia (${formatCurrencyBRL(guaranteeAlt)}/mês).`
+    });
+  }
+
+  const gdResidual = Math.round(baselineTotal * (isGroupA ? 0.34 : 0.25));
+  const gdEnergy = Math.round(baselineTotal * (isGroupA ? 0.45 : 0.48));
+  const gdTaxes = Math.round(baselineTotal * 0.14);
+
+  proposals.push({
+    id: "PROP-GD-ASSINATURA",
+    supplier: "Cenário Geração Compartilhada (Consórcio GD)",
+    route: "GD assinatura",
+    termMonths: 12,
+    renewable: "Solar 100% (MMGD)",
+    adjustment: "Tarifa distribuidora c/ desconto",
+    risk: "Baixo",
+    missing: isGroupA ? ["Validar impacto Fio B / Demanda"] : [],
+    costs: {
+      residualBill: gdResidual,
+      supplier: gdEnergy,
+      miletService,
+      taxes: gdTaxes,
+      financing: 0
+    },
+    remuneration: `Serviço Milet: ${formatCurrencyBRL(miletService)}/mês explícito. Créditos de energia compensados direto na fatura.`
+  });
+
+  return rankProposals(proposals, baselineTotal);
+}

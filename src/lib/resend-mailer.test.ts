@@ -1,0 +1,115 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  dispatchIntakeEmails,
+  escapeHtml,
+  loadResendConfig,
+  type IntakeNotificationPayload
+} from "./resend-mailer";
+
+const SAMPLE_INTAKE: IntakeNotificationPayload = {
+  protocolId: "INT-1234",
+  profile: "company",
+  name: "Carlos <Silva>",
+  email: "carlos@empresa.com.br",
+  phone: "(31) 99999-0000",
+  companyName: "Padaria Horizonte",
+  documentNumber: "12.345.678/0001-90",
+  city: "Belo Horizonte",
+  state: "MG",
+  distributor: "Cemig",
+  consumptionKwh: 12480,
+  total: 10920,
+  contractedDemandKw: 75,
+  voltageGroup: "A4",
+  period: "2026-08",
+  selectedProposalId: "PROP-ACL-INCENTIVADA",
+  fileKey: "invoices/1234.pdf"
+};
+
+describe("resend-mailer", () => {
+  it("escapes HTML and loads Resend config safely", () => {
+    expect(escapeHtml(`<a href="x" data-y='1'>&</a>`)).toBe(
+      "&lt;a href=&quot;x&quot; data-y=&#39;1&#39;&gt;&amp;&lt;/a&gt;"
+    );
+
+    expect(loadResendConfig({})).toBeNull();
+    expect(
+      loadResendConfig({
+        RESEND_API_KEY: "re_123",
+        RESEND_FROM: "Milet <contato@milet.com.br>",
+        INTAKE_NOTIFICATION_TO: "time@milet.com.br"
+      })
+    ).toEqual({
+      apiKey: "re_123",
+      from: "Milet <contato@milet.com.br>",
+      replyTo: undefined,
+      notificationTo: "time@milet.com.br"
+    });
+
+    expect(
+      loadResendConfig({
+        RESEND_API_KEY: "re_123",
+        RESEND_FROM: "Milet <contato@milet.com.br>",
+        RESEND_REPLY_TO: "suporte@milet.com.br",
+        INTAKE_NOTIFICATION_TO: "time@milet.com.br"
+      })?.replyTo
+    ).toBe("suporte@milet.com.br");
+  });
+
+  it("dispatches team and client emails and handles unconfigured, invalid email and network errors", async () => {
+    expect(await dispatchIntakeEmails(SAMPLE_INTAKE, null)).toEqual({
+      teamNotified: false,
+      acknowledgementSent: false,
+      reason: "resend_unconfigured"
+    });
+
+    const cfg = loadResendConfig({
+      RESEND_API_KEY: "re_123",
+      RESEND_FROM: "contato@milet.com.br",
+      RESEND_REPLY_TO: "reply@milet.com.br",
+      INTAKE_NOTIFICATION_TO: "time@milet.com.br"
+    })!;
+
+    const okFetch = vi.fn().mockResolvedValue({ ok: true });
+    expect(await dispatchIntakeEmails(SAMPLE_INTAKE, cfg, okFetch as unknown as typeof fetch)).toEqual({
+      teamNotified: true,
+      acknowledgementSent: true
+    });
+    expect(okFetch).toHaveBeenCalledTimes(2);
+
+    const cfgNoReply = { ...cfg, replyTo: undefined };
+    const noEmailPayload: IntakeNotificationPayload = {
+      ...SAMPLE_INTAKE,
+      name: "",
+      email: "",
+      city: "São Paulo",
+      state: "",
+      companyName: undefined,
+      fileKey: null
+    };
+    const oneFetch = vi.fn().mockResolvedValue({ ok: true });
+    expect(await dispatchIntakeEmails(noEmailPayload, cfgNoReply, oneFetch as unknown as typeof fetch)).toEqual({
+      teamNotified: true,
+      acknowledgementSent: false
+    });
+    expect(oneFetch).toHaveBeenCalledTimes(1);
+
+    const onlyStatePayload: IntakeNotificationPayload = {
+      ...noEmailPayload,
+      city: undefined,
+      state: "MG",
+      email: "a@b.com"
+    };
+    expect(await dispatchIntakeEmails(onlyStatePayload, cfgNoReply, oneFetch as unknown as typeof fetch)).toEqual({
+      teamNotified: true,
+      acknowledgementSent: true
+    });
+
+    const failFetch = vi.fn().mockRejectedValue(new Error("down"));
+    expect(await dispatchIntakeEmails(SAMPLE_INTAKE, cfg, failFetch as unknown as typeof fetch)).toEqual({
+      teamNotified: false,
+      acknowledgementSent: false,
+      reason: "resend_network_error"
+    });
+  });
+});

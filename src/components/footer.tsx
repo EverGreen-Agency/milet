@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { ShieldCheck, Lock, Code, FileText } from "@phosphor-icons/react";
+import { ShieldCheck, Lock } from "@phosphor-icons/react";
+import { openAnalyticsPreferences } from "@/components/analytics-consent";
 
 export function Footer() {
   return (
@@ -70,12 +71,19 @@ export function Footer() {
               Segurança & Governança
             </h4>
             <p className="text-xs leading-relaxed text-[var(--foreground)]/60">
-              Faturas guardadas em armazenamento privado e criptografado. Leitura automática só com o seu consentimento explícito.
+              Faturas processadas sob consentimento e arquivadas em bucket privado S3 quando habilitado no ambiente. Métricas anônimas apenas mediante opt-in.
             </p>
             <div className="flex items-center gap-1.5 text-xs text-[var(--foreground)]/80">
               <Lock weight="bold" className="w-3.5 h-3.5 text-[var(--color-milet-amber)]" />
               <span>Sem venda de dados a terceiros</span>
             </div>
+            <button
+              type="button"
+              onClick={openAnalyticsPreferences}
+              className="text-xs font-medium text-[var(--color-milet-amber-dark)] dark:text-[var(--color-milet-amber-light)] hover:underline cursor-pointer"
+            >
+              Preferências de métricas
+            </button>
           </div>
         </div>
 

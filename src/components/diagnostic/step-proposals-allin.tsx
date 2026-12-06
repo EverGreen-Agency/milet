@@ -34,6 +34,7 @@ export function StepProposalsAllIn({
   const [selectedProposalId, setSelectedProposalId] = useState<string>(rankedProposals[0]?.id || "");
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [submissionSuccess, setSubmissionSuccess] = useState<boolean>(false);
+  const [emailDelivered, setEmailDelivered] = useState<boolean>(false);
   const [protocolId, setProtocolId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -61,7 +62,10 @@ export function StepProposalsAllIn({
         contractedDemandKw: Number(invoice.contractedDemandKw) || 0,
         voltageGroup: invoice.voltageGroup || "A4",
         tariffFlag: invoice.tariffFlag || "Amarela",
+        tariffModality: invoice.tariffModality,
+        fileKey: invoice.fileKey ?? null,
         selectedProposalId: selectedProposal?.id,
+        selectedProposal,
         consentGranted: true,
         optInContact: true
       };
@@ -72,16 +76,21 @@ export function StepProposalsAllIn({
         body: JSON.stringify(payload)
       });
 
+      const data = await res.json();
       if (!res.ok) {
-        throw new Error("Não foi possível registrar o diagnóstico no momento.");
+        throw new Error(data?.message || "Não foi possível registrar o diagnóstico no momento.");
       }
 
-      const data = await res.json();
       setProtocolId(data.id || `INT-${Date.now()}`);
+      setEmailDelivered(Boolean(data.emailDelivered));
       setSubmissionSuccess(true);
-      trackValidationEvent("pme_intake_submitted", assignPmeVariant(getValidationSessionId()));
-    } catch (err: any) {
-      setErrorMessage(err.message || "Erro de conexão ao submeter o diagnóstico.");
+      trackValidationEvent("pme_intake_submitted", assignPmeVariant(getValidationSessionId()), {
+        distributor: String(invoice.distributor || "desconhecida"),
+        voltageGroup: String(invoice.voltageGroup || "A4"),
+        persisted: Boolean(data.persisted)
+      });
+    } catch (err: unknown) {
+      setErrorMessage(err instanceof Error ? err.message : "Erro de conexão ao submeter o diagnóstico.");
     } finally {
       setIsSubmitting(false);
     }
@@ -106,7 +115,15 @@ export function StepProposalsAllIn({
             Sua solicitação foi encaminhada!
           </h2>
           <p className="text-sm text-[var(--foreground)]/70 leading-relaxed">
-            Um e-mail de confirmação foi enviado para <strong>{lead.email}</strong> com o resumo detalhado da sua auditoria tarifária e da proposta selecionada.
+            {emailDelivered ? (
+              <>
+                Um e-mail de confirmação foi enviado para <strong>{lead.email}</strong> com o protocolo oficial da sua auditoria tarifária e do cenário selecionado.
+              </>
+            ) : (
+              <>
+                Diagnóstico registrado com protocolo oficial para <strong>{lead.email || "seu contato"}</strong>. Nossa equipe técnica acessará os dados da solicitação diretamente pela base segura.
+              </>
+            )}
           </p>
         </div>
 
@@ -156,7 +173,9 @@ export function StepProposalsAllIn({
           </div>
         </div>
         <span className="text-[11px] font-mono px-2.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)]/60 shrink-0">
-          Dados de demonstração · fornecedores fictícios
+          {invoice.extractionSource?.startsWith("fixture")
+            ? "Cenários paramétricos · caso demonstrativo"
+            : "Cenários paramétricos · cálculo sobre sua fatura"}
         </span>
       </div>
 
@@ -186,7 +205,13 @@ export function StepProposalsAllIn({
           return (
             <div
               key={prop.id}
-              onClick={() => setSelectedProposalId(prop.id)}
+              onClick={() => {
+                setSelectedProposalId(prop.id);
+                trackValidationEvent("proposal_selected", undefined, {
+                  proposalId: prop.id,
+                  route: prop.route
+                });
+              }}
               className={`p-6 rounded-2xl border transition-all duration-300 cursor-pointer relative space-y-4 ${
                 isSelected
                   ? "bg-[var(--card)] border-[var(--color-milet-amber)] shadow-md ring-2 ring-[var(--color-milet-amber)]/40 milet-glow-amber scale-[1.005]"

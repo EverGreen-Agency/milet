@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "motion/react";
 import { Navbar } from "@/components/navbar";
@@ -11,7 +11,8 @@ import { StepInvoiceUpload, type InvoiceExtractedData } from "@/components/diagn
 import { StepInvoiceReview } from "@/components/diagnostic/step-invoice-review";
 import { StepTechnicalBaseline } from "@/components/diagnostic/step-technical-baseline";
 import { StepProposalsAllIn } from "@/components/diagnostic/step-proposals-allin";
-import type { ProposalInput } from "@/domain/energy-engine";
+import { buildDynamicProposalsForInvoice } from "@/domain/energy-engine";
+import { trackValidationEvent } from "@/lib/experiment-tracking";
 import { VideoCamera, EyeSlash } from "@phosphor-icons/react";
 
 // Deixas do bloco 05 do roteiro (supernova/pitch/roteiro.md). Só aparecem em /diagnostico?demo=1.
@@ -54,45 +55,6 @@ const DEMO_LEAD: LeadData = {
   optInContact: true
 };
 
-const INITIAL_PROPOSALS: ProposalInput[] = [
-  {
-    id: "PROP-ALVORADA-01",
-    supplier: "Alvorada Energia Varejista",
-    route: "Mercado livre",
-    termMonths: 36,
-    renewable: "Incentivada 50%",
-    adjustment: "IPCA anual",
-    risk: "Médio",
-    missing: [],
-    costs: {
-      residualBill: 2940,
-      supplier: 4990,
-      miletService: 190,
-      taxes: 1600,
-      financing: 0
-    },
-    remuneration: "Serviço Milet: R$ 190/mês, igual em todas as propostas e já incluído no total."
-  },
-  {
-    id: "PROP-SERRA-02",
-    supplier: "Serra Clara Energia",
-    route: "Mercado livre",
-    termMonths: 24,
-    renewable: "Convencional",
-    adjustment: "IPCA anual",
-    risk: "Revisar",
-    missing: ["Garantia Bancária"],
-    costs: {
-      residualBill: 2760,
-      supplier: 5000,
-      miletService: 190,
-      taxes: 1570,
-      financing: 420
-    },
-    remuneration: "Serviço Milet: R$ 190/mês, igual em todas as propostas. Garantia bancária: R$ 420/mês."
-  }
-];
-
 export default function DiagnosticoPage() {
   const [currentStep, setCurrentStep] = useState<number>(0);
   const [demoMode, setDemoMode] = useState<boolean>(false);
@@ -108,6 +70,13 @@ export default function DiagnosticoPage() {
     }
   }, []);
 
+  useEffect(() => {
+    trackValidationEvent("diagnostico_step_viewed", undefined, {
+      step: currentStep + 1,
+      demoMode
+    });
+  }, [currentStep, demoMode]);
+
   const [invoice, setInvoice] = useState<InvoiceExtractedData>({
     distributor: "Cemig",
     period: "2026-08",
@@ -117,10 +86,11 @@ export default function DiagnosticoPage() {
     voltageGroup: "A4",
     tariffFlag: "Amarela",
     fileName: "fatura-sintetica-padaria-agosto-2026.pdf",
+    extractionSource: "fixture-pme-a4",
     confidenceScore: 0.98
   });
 
-  const [proposals, setProposals] = useState<ProposalInput[]>(INITIAL_PROPOSALS);
+  const proposals = useMemo(() => buildDynamicProposalsForInvoice(invoice), [invoice]);
 
   // Atalhos de teclado para ensaio e gravação (teclas 1-5, setas e H para ocultar barra de controle)
   useEffect(() => {

@@ -8,11 +8,22 @@ import {
 } from "@/lib/analytics-consent";
 import { disablePostHog } from "@/lib/posthog-client";
 
+export const OPEN_ANALYTICS_PREFERENCES_EVENT = "milet:open-analytics-preferences";
+
+export function openAnalyticsPreferences(): void {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(OPEN_ANALYTICS_PREFERENCES_EVENT));
+  }
+}
+
 export function AnalyticsConsent() {
   const [consent, setConsent] = useState<AnalyticsConsent | null | "preferences">(null);
 
   useEffect(() => {
     setConsent(getAnalyticsConsent());
+    const handleOpen = () => setConsent("preferences");
+    window.addEventListener(OPEN_ANALYTICS_PREFERENCES_EVENT, handleOpen);
+    return () => window.removeEventListener(OPEN_ANALYTICS_PREFERENCES_EVENT, handleOpen);
   }, []);
 
   const saveChoice = (choice: AnalyticsConsent) => {

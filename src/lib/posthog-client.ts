@@ -32,14 +32,19 @@ export function initializePostHog(): boolean {
   return true;
 }
 
-export function captureValidationEvent(event: TelemetryEventName, variant?: PmeVariant): boolean {
+export function captureValidationEvent(
+  event: TelemetryEventName,
+  variant?: PmeVariant,
+  metadata?: Record<string, string | number | boolean>
+): boolean {
   if (!initializePostHog()) return false;
 
   posthog.capture(event, {
     experiment_key: variant ? "pme_value_proposition" : undefined,
     experiment_variant: variant,
     journey: event.startsWith("pme_") ? "pme" : event.startsWith("residential_") ? "residential" : "supplier",
-    analytics_schema: "validation_v1"
+    analytics_schema: "validation_v1",
+    ...metadata
   });
   return true;
 }

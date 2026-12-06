@@ -4,6 +4,7 @@ import {
   authenticateDemoAccount,
   computeAuditHash,
   getDefaultPortalPath,
+  isDemoPortalAuthEnabled,
   parseCookieValue,
   PORTAL_SESSION_COOKIE,
   signPortalSession,
@@ -15,13 +16,21 @@ const SESSION_TTL_SECONDS = 8 * 60 * 60;
 export async function GET(request: Request) {
   const token = parseCookieValue(request.headers.get("cookie"), PORTAL_SESSION_COOKIE);
   const session = await verifyPortalSession(token);
+  const demoAuthEnabled = isDemoPortalAuthEnabled();
   if (!session) {
-    return NextResponse.json({ authenticated: false, session: null }, { status: 401 });
+    return NextResponse.json({ authenticated: false, session: null, demoAuthEnabled }, { status: 401 });
   }
-  return NextResponse.json({ authenticated: true, session }, { status: 200 });
+  return NextResponse.json({ authenticated: true, session, demoAuthEnabled }, { status: 200 });
 }
 
 export async function POST(request: Request) {
+  if (!isDemoPortalAuthEnabled()) {
+    return NextResponse.json(
+      { message: "Login demonstrativo sem senha desabilitado neste ambiente." },
+      { status: 403 }
+    );
+  }
+
   let body: { email?: string; role?: string };
   try {
     body = (await request.json()) as { email?: string; role?: string };

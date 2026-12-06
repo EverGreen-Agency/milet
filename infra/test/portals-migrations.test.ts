@@ -13,6 +13,7 @@ const migrations = [
   "006_app_role_grants.sql",
   "007_portals_schema.sql",
   "008_portals_rls_grants.sql",
+  "009_public_intakes_and_telemetry.sql",
 ];
 
 async function bootstrapPortalDatabase(): Promise<PGlite> {
@@ -41,12 +42,12 @@ test("portal migrations create all 5 multi-tenant tables and enforce append-only
       SELECT table_name
       FROM information_schema.tables
       WHERE table_schema = 'public'
-        AND table_name IN ('tenants', 'energy_cases', 'generation_assets', 'energy_proposals', 'audit_trail')
+        AND table_name IN ('tenants', 'energy_cases', 'generation_assets', 'energy_proposals', 'audit_trail', 'public_intakes', 'funnel_events')
       ORDER BY table_name
     `);
     assert.deepEqual(
       tables.rows.map((r) => r.table_name),
-      ["audit_trail", "energy_cases", "energy_proposals", "generation_assets", "tenants"]
+      ["audit_trail", "energy_cases", "energy_proposals", "funnel_events", "generation_assets", "public_intakes", "tenants"]
     );
 
     await db.query(
@@ -123,6 +124,19 @@ test("portal RLS policies strictly isolate tenants under milet_app role", async 
     assert.equal(anonymousTenants.rows.length, 0);
 
     await assert.rejects(() => db.query("DELETE FROM audit_trail"), /permission denied|must be owner/i);
+
+    await db.query(
+      `INSERT INTO public_intakes (
+        id, protocol_id, lead_name, lead_email, distributor, consumption_kwh, total_brl, period, consent_granted, opt_in_contact
+      ) VALUES (
+        '00000000-0000-7000-8000-000000000101', 'INT-001', 'Carlos', 'c@p.com', 'Cemig', 12480, 10920, '2026-08', true, true
+      )`
+    );
+    await db.query(
+      `INSERT INTO funnel_events (event_name, visitor_id) VALUES ('pme_landing_view', 'session-test-1234')`
+    );
+    const intakeRows = await db.query<{ protocol_id: string }>("SELECT protocol_id FROM public_intakes");
+    assert.deepEqual(intakeRows.rows.map((r) => r.protocol_id), ["INT-001"]);
   } finally {
     await db.exec("RESET SESSION AUTHORIZATION;").catch(() => undefined);
     await db.close();

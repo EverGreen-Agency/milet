@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { FileArrowUp, ArrowsClockwise, Sparkle, ArrowLeft, ArrowRight, CheckCircle, Warning, PlayCircle, ShieldCheck, DownloadSimple } from "@phosphor-icons/react";
+import { FileArrowUp, ArrowsClockwise, ArrowLeft, ArrowRight, CheckCircle, Warning, PlayCircle, DownloadSimple } from "@phosphor-icons/react";
 import type { InvoiceInput } from "@/domain/energy-engine";
+import { trackValidationEvent } from "@/lib/experiment-tracking";
 
 const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
 
@@ -26,9 +27,11 @@ const SYNTHETIC_SAMPLE_FILES = [
 
 export interface InvoiceExtractedData extends InvoiceInput {
   fileName?: string;
-  fileKey?: string;
+  fileKey?: string | null;
+  fileArchived?: boolean;
   extractionSource?: string;
   confidenceScore?: number;
+  sanityWarnings?: string[];
 }
 
 interface StepInvoiceUploadProps {
@@ -124,6 +127,8 @@ export function StepInvoiceUpload({ initialInvoice, onBack, onComplete }: StepIn
     setFallbackNotice(false);
     setReadingStage(1);
     setStatusMessage("Identificando distribuidora e unidade...");
+    const resolvedMimeType = file.type || "application/pdf";
+    trackValidationEvent("invoice_upload_started", undefined, { mimeType: resolvedMimeType });
 
     try {
       const reader = new FileReader();
@@ -144,56 +149,74 @@ export function StepInvoiceUpload({ initialInvoice, onBack, onComplete }: StepIn
             })
           });
 
-          if (!response.ok) {
-            throw new Error("Não foi possível processar a leitura automática.");
+          const result = await response.json();
+          if (!response.ok || !result.extracted) {
+            trackValidationEvent("invoice_ocr_failed", undefined, {
+              code: String(result?.code || `HTTP_${response.status}`)
+            });
+            setInvoice((prev) => ({
+              ...prev,
+              fileName: file.name,
+              fileKey: result?.fileKey ?? null,
+              fileArchived: Boolean(result?.fileArchived),
+              extractionSource: "manual-after-ocr-error"
+            }));
+            throw new Error(
+              result?.message ||
+                "Não foi possível concluir a leitura automática. Avance para preencher os dados manualmente."
+            );
           }
 
           setReadingStage(3);
-          const result = await response.json();
-          if (result.extracted) {
-            const voltageGroup = String(result.extracted.voltageGroup || invoice.voltageGroup || "A4");
-            const parsedDemand = Number(result.extracted.contractedDemandKw);
-            const normalizedDemand = voltageGroup.toUpperCase().startsWith("B")
-              ? 0
-              : Number.isFinite(parsedDemand) && parsedDemand >= 0
-                ? parsedDemand
-                : 0;
-            const parsedConfidence = Number(result.extracted.confidence);
-            const usedFallback = Boolean(result.isFallback);
+          const voltageGroup = String(result.extracted.voltageGroup || invoice.voltageGroup || "A4");
+          const parsedDemand = Number(result.extracted.contractedDemandKw);
+          const normalizedDemand = voltageGroup.toUpperCase().startsWith("B")
+            ? 0
+            : Number.isFinite(parsedDemand) && parsedDemand >= 0
+              ? parsedDemand
+              : 0;
+          const parsedConfidence = Number(result.extracted.confidence);
+          const warnings = Array.isArray(result.sanityWarnings)
+            ? result.sanityWarnings.map((w: unknown) => String(w))
+            : [];
 
-            const updated: InvoiceExtractedData = {
-              distributor: result.extracted.distributor || invoice.distributor || "Cemig",
-              period: result.extracted.period || invoice.period || "2026-08",
-              consumptionKwh: Number(result.extracted.consumptionKwh) || invoice.consumptionKwh || 12480,
-              total: Number(result.extracted.total) || invoice.total || 10920,
-              contractedDemandKw: normalizedDemand,
-              voltageGroup,
-              tariffFlag: result.extracted.tariffFlag || "Amarela",
-              tariffModality:
-                typeof result.extracted.tariffModality === "string" && result.extracted.tariffModality.trim()
-                  ? result.extracted.tariffModality
-                  : undefined,
-              fileName: file.name,
-              fileKey: result.fileKey,
-              extractionSource: result.source || "gemini-3.5-flash-lite",
-              confidenceScore:
-                Number.isFinite(parsedConfidence) && parsedConfidence > 0
-                  ? parsedConfidence
-                  : usedFallback
-                    ? 0.98
-                    : 0.9
-            };
+          const updated: InvoiceExtractedData = {
+            distributor: String(result.extracted.distributor),
+            period: String(result.extracted.period || invoice.period || "2026-08"),
+            consumptionKwh: Number(result.extracted.consumptionKwh),
+            total: Number(result.extracted.total),
+            contractedDemandKw: normalizedDemand,
+            voltageGroup,
+            tariffFlag: result.extracted.tariffFlag || undefined,
+            tariffModality:
+              typeof result.extracted.tariffModality === "string" && result.extracted.tariffModality.trim()
+                ? result.extracted.tariffModality
+                : undefined,
+            fileName: file.name,
+            fileKey: result.fileKey ?? null,
+            fileArchived: Boolean(result.fileArchived),
+            extractionSource: result.source || "gemini-3.5-flash-lite",
+            confidenceScore:
+              Number.isFinite(parsedConfidence) && parsedConfidence > 0 ? parsedConfidence : 0.85,
+            sanityWarnings: warnings
+          };
 
-            setInvoice(updated);
-            setFallbackNotice(usedFallback);
-            setStatusMessage(
-              usedFallback
-                ? "Modo demonstração (sem GEMINI_API_KEY ativa): dados canônicos da Padaria Horizonte carregados para conferência."
-                : "Passaporte Energético estruturado com sucesso."
-            );
-          }
-        } catch (err: any) {
-          setErrorMessage(err.message || "Não foi possível concluir a leitura automática.");
+          setInvoice(updated);
+          setFallbackNotice(warnings.length > 0);
+          setStatusMessage(
+            warnings.length > 0
+              ? `Leitura concluída com alertas para conferência: ${warnings[0]}`
+              : "Passaporte Energético estruturado com sucesso."
+          );
+          trackValidationEvent("invoice_ocr_succeeded", undefined, {
+            distributor: updated.distributor || "desconhecida",
+            voltageGroup: updated.voltageGroup || "A4",
+            warningsCount: warnings.length,
+            archivedS3: Boolean(updated.fileArchived)
+          });
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : "Não foi possível concluir a leitura automática.";
+          setErrorMessage(msg);
         } finally {
           setIsProcessing(false);
           setReadingStage(0);
@@ -259,6 +282,7 @@ export function StepInvoiceUpload({ initialInvoice, onBack, onComplete }: StepIn
     setStatusMessage(null);
     setFallbackNotice(false);
     setReadingStage(1);
+    trackValidationEvent("invoice_sample_selected", undefined, { sampleId: preset.id });
 
     setTimeout(() => {
       setReadingStage(2);
@@ -396,9 +420,19 @@ export function StepInvoiceUpload({ initialInvoice, onBack, onComplete }: StepIn
         ) : null}
 
         {errorMessage ? (
-          <div className="mt-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 text-xs font-medium flex items-center justify-center gap-2 max-w-lg mx-auto">
-            <Warning weight="fill" className="w-4 h-4 shrink-0" />
-            <span>{errorMessage}</span>
+          <div className="relative z-20 mt-4 p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs font-medium space-y-2 max-w-lg mx-auto">
+            <div className="flex items-center justify-center gap-2">
+              <Warning weight="fill" className="w-4 h-4 shrink-0" />
+              <span>{errorMessage}</span>
+            </div>
+            <button
+              type="button"
+              onClick={handleContinue}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border-strong)] text-[var(--foreground)] font-semibold hover:border-[var(--color-milet-amber)] cursor-pointer"
+            >
+              <span>Preencher manualmente na conferência</span>
+              <ArrowRight weight="bold" className="w-3.5 h-3.5" />
+            </button>
           </div>
         ) : null}
       </div>

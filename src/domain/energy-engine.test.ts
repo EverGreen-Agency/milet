@@ -6,6 +6,8 @@ import {
   validateInvoice,
   evaluateEligibility,
   formatCurrencyBRL,
+  sanitizeAndCheckExtractedInvoice,
+  buildDynamicProposalsForInvoice,
   type InvoiceInput,
   type ProposalInput,
   type BaselineComponents
@@ -262,6 +264,118 @@ describe("Feature: Energy Baseline Calculation and Diagnostics Engine", () => {
 
       // Then: Contains R$ and the thousand separator
       expect(formatted).toMatch(/R\$\s?10\.920/);
+    });
+  });
+
+  describe("Rule: Extracted OCR invoices must pass deterministic sanity checks", () => {
+    it("Scenario: Normalizes valid A4 invoice and flags anomalous implied rate or missing demand", () => {
+      const missingDemand = sanitizeAndCheckExtractedInvoice({
+        distributor: "Cemig",
+        period: "2026-08",
+        consumptionKwh: 12000,
+        total: 10000,
+        voltageGroup: "a4",
+        contractedDemandKw: 0,
+        confidence: 0.95
+      });
+      expect(missingDemand.valid).toBe(true);
+      expect(missingDemand.invoice?.voltageGroup).toBe("A4");
+      expect(missingDemand.warnings).toHaveLength(1);
+      expect(missingDemand.invoice?.confidence).toBe(0.75);
+
+      const weirdRate = sanitizeAndCheckExtractedInvoice({
+        distributor: "Enel SP",
+        period: "invalido",
+        consumptionKwh: 1000,
+        total: 5000,
+        voltageGroup: "B3",
+        contractedDemandKw: 50,
+        tariffFlag: "Vermelha",
+        tariffModality: "Convencional",
+        confidence: 0.6
+      });
+      expect(weirdRate.valid).toBe(true);
+      expect(weirdRate.invoice?.contractedDemandKw).toBe(0);
+      expect(weirdRate.invoice?.period).toMatch(/^\d{4}-\d{2}$/);
+      expect(weirdRate.invoice?.tariffFlag).toBe("Vermelha");
+      expect(weirdRate.invoice?.tariffModality).toBe("Convencional");
+      expect(weirdRate.invoice?.confidence).toBe(0.6);
+      expect(weirdRate.warnings[0]).toMatch(/Tarifa média implícita atípica/);
+
+      const defaultsFallback = sanitizeAndCheckExtractedInvoice({
+        distributor: "Light",
+        consumptionKwh: 10000,
+        total: 9000,
+        voltageGroup: "ZZ",
+        contractedDemandKw: -5
+      });
+      expect(defaultsFallback.valid).toBe(true);
+      expect(defaultsFallback.invoice?.voltageGroup).toBe("A4");
+      expect(defaultsFallback.invoice?.confidence).toBe(0.75);
+
+      const nonStringDistributor = sanitizeAndCheckExtractedInvoice({
+        distributor: 123,
+        consumptionKwh: 1000,
+        total: 900,
+        period: 202608,
+        voltageGroup: 4
+      });
+      expect(nonStringDistributor.valid).toBe(false);
+
+      expect(sanitizeAndCheckExtractedInvoice(null).valid).toBe(false);
+      expect(sanitizeAndCheckExtractedInvoice({ distributor: "", consumptionKwh: 0, total: 100 }).valid).toBe(false);
+    });
+  });
+
+  describe("Rule: Dynamic proposals scale proportionally with the real invoice", () => {
+    it("Scenario: Group A generates ACL + GD scenarios proportional to total, while Group B routes to GD", () => {
+      const groupA = buildDynamicProposalsForInvoice({
+        consumptionKwh: 40000,
+        total: 35000,
+        period: "2026-08",
+        distributor: "CPFL",
+        voltageGroup: "A4",
+        contractedDemandKw: 160
+      });
+      expect(groupA.length).toBe(3);
+      expect(groupA[0]!.total).toBeLessThan(35000);
+      expect(groupA[0]!.monthlySaving).toBeGreaterThan(0);
+
+      const groupADefaults = buildDynamicProposalsForInvoice({
+        consumptionKwh: 0,
+        total: 0,
+        period: "2026-08"
+      });
+      expect(groupADefaults.length).toBe(3);
+
+      const groupAByDemand = buildDynamicProposalsForInvoice({
+        consumptionKwh: 15000,
+        total: 12000,
+        period: "2026-08",
+        voltageGroup: "B3",
+        contractedDemandKw: 45
+      });
+      expect(groupAByDemand.length).toBe(3);
+
+      const groupBNoDemand = buildDynamicProposalsForInvoice({
+        consumptionKwh: 1200,
+        total: 1100,
+        period: "2026-08",
+        voltageGroup: "B1"
+      });
+      expect(groupBNoDemand.length).toBe(1);
+
+      const groupB = buildDynamicProposalsForInvoice({
+        consumptionKwh: 2000,
+        total: 1900,
+        period: "2026-08",
+        distributor: "Enel",
+        voltageGroup: "B3",
+        contractedDemandKw: 0
+      });
+      expect(groupB.length).toBe(1);
+      expect(groupB[0]!.route).toBe("GD assinatura");
+      expect(groupB[0]!.monthlySaving).toBeGreaterThan(0);
     });
   });
 });

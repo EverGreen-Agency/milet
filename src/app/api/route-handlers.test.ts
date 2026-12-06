@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import * as postgresLib from "@/lib/postgres";
 import { POST as extractInvoicePost } from "./extract-invoice/route";
 import {
   escapeHtml,
@@ -23,6 +24,14 @@ describe("Feature: Next.js Route Handlers", () => {
 
   beforeEach(() => {
     process.env = { ...originalEnv };
+    delete process.env.DATABASE_URL;
+    delete process.env.S3_ENDPOINT;
+    delete process.env.S3_BUCKET;
+    delete process.env.S3_ACCESS_KEY_ID;
+    delete process.env.S3_SECRET_ACCESS_KEY;
+    delete process.env.RESEND_API_KEY;
+    delete process.env.RESEND_FROM;
+    delete process.env.INTAKE_NOTIFICATION_TO;
     resetExperimentEventsForTest();
     resetIntakeRateLimitForTest();
   });
@@ -86,7 +95,7 @@ describe("Feature: Next.js Route Handlers", () => {
       expect(data.message).toBe("Tipo de arquivo não suportado.");
     });
 
-    it("Scenario: Gracefully uses synthetic fallback when GEMINI_API_KEY is not configured", async () => {
+    it("Scenario: Fails explicitly with 503 when GEMINI_API_KEY is not configured", async () => {
       // Given: No GEMINI_API_KEY
       delete process.env.GEMINI_API_KEY;
       const req = new Request("http://localhost/api/extract-invoice", {
@@ -101,14 +110,11 @@ describe("Feature: Next.js Route Handlers", () => {
       // When: Handled by extract-invoice route
       const res = await extractInvoicePost(req);
 
-      // Then: Returns synthetic fallback
-      expect(res.status).toBe(200);
+      // Then: Fails explicitly without fake fallback
+      expect(res.status).toBe(503);
       const data = await res.json();
-      expect(data.source).toBe("synthetic-intake-fallback");
-      expect(data.isFallback).toBe(true);
-      expect(data.extracted.tariffFlag).toBe("Amarela");
-      expect(data.extracted.tariffModality).toBe("Horossazonal Verde");
-      expect(data.extracted.confidence).toBe(0.98);
+      expect(data.ok).toBe(false);
+      expect(data.code).toBe("OCR_UNCONFIGURED");
     });
 
     it("Scenario: Call Gemini API when GEMINI_API_KEY is configured", async () => {
@@ -167,7 +173,7 @@ describe("Feature: Next.js Route Handlers", () => {
       expect((fetchInit.headers as Record<string, string>)["x-goog-api-key"]).toBe("test-gemini-key");
     });
 
-    it("Scenario: Fall back when Gemini returns candidates without text", async () => {
+    it("Scenario: Returns 422 when Gemini returns candidates without text", async () => {
       // Given: Gemini returns empty content parts and custom GEMINI_MODEL override
       process.env.GEMINI_API_KEY = "test-gemini-key";
       process.env.GEMINI_MODEL = "gemini-3.8-flash";
@@ -188,14 +194,14 @@ describe("Feature: Next.js Route Handlers", () => {
       // When: Handled by extract-invoice route
       const res = await extractInvoicePost(req);
 
-      // Then: Fallback is returned
-      expect(res.status).toBe(200);
+      // Then: Explicit error 422
+      expect(res.status).toBe(422);
       const data = await res.json();
-      expect(data.source).toBe("synthetic-intake-fallback");
+      expect(data.ok).toBe(false);
+      expect(data.code).toBe("OCR_EMPTY_OUTPUT");
     });
 
-    it("Scenario: Gracefully falls back when Gemini returns error or non-200", async () => {
-
+    it("Scenario: Returns 502 when Gemini returns error or non-200", async () => {
       // Given: GEMINI_API_KEY set but fetch fails
       process.env.GEMINI_API_KEY = "test-gemini-key";
       globalThis.fetch = vi.fn().mockResolvedValue({
@@ -215,10 +221,55 @@ describe("Feature: Next.js Route Handlers", () => {
       // When: Handled by extract-invoice route
       const res = await extractInvoicePost(req);
 
-      // Then: Fallback is returned
-      expect(res.status).toBe(200);
+      // Then: Explicit 502 error
+      expect(res.status).toBe(502);
       const data = await res.json();
-      expect(data.source).toBe("synthetic-intake-fallback");
+      expect(data.ok).toBe(false);
+      expect(data.code).toBe("OCR_PROVIDER_ERROR");
+    });
+
+    it("Scenario: Logs S3 warning and returns 422 on invalid JSON or unreadable fields", async () => {
+      process.env.GEMINI_API_KEY = "test-gemini-key";
+      process.env.S3_ENDPOINT = "https://storage.railway.app";
+      process.env.S3_BUCKET = "milet";
+      process.env.S3_ACCESS_KEY_ID = "AKIA";
+      process.env.S3_SECRET_ACCESS_KEY = "SECRET";
+
+      globalThis.fetch = vi
+        .fn()
+        .mockResolvedValueOnce({ ok: false, status: 500 })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ candidates: [{ content: { parts: [{ text: "{bad-json" }] } }] })
+        }) as unknown as typeof fetch;
+
+      const badJsonRes = await extractInvoicePost(
+        new Request("http://localhost/api/extract-invoice", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ fileData: "dGVzdA==", mimeType: "application/pdf" })
+        })
+      );
+      expect(badJsonRes.status).toBe(422);
+      expect((await badJsonRes.json()).code).toBe("OCR_INVALID_JSON");
+
+      delete process.env.S3_ENDPOINT;
+      globalThis.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ text: JSON.stringify({ distributor: "" }) }] } }]
+        })
+      }) as unknown as typeof fetch;
+
+      const unreadableRes = await extractInvoicePost(
+        new Request("http://localhost/api/extract-invoice", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ fileData: "dGVzdA==", mimeType: "application/pdf" })
+        })
+      );
+      expect(unreadableRes.status).toBe(422);
+      expect((await unreadableRes.json()).code).toBe("OCR_UNREADABLE_FIELDS");
     });
 
     it("Scenario: Return 500 when JSON body parsing fails", async () => {
@@ -453,6 +504,106 @@ describe("Feature: Next.js Route Handlers", () => {
       expect(errCrash.status).toBe(500);
       expect((await errCrash.json()).message).toBe("Crash explícito");
     });
+
+    it("Scenario: Persists intake to PostgreSQL, updates email_notified on Resend success and handles DB errors", async () => {
+      process.env.DATABASE_URL = "postgresql://local:5432/milet";
+      process.env.RESEND_API_KEY = "re_test";
+      process.env.RESEND_FROM = "contato@milet.com.br";
+      process.env.INTAKE_NOTIFICATION_TO = "time@milet.com.br";
+
+      const querySpy = vi.spyOn(postgresLib, "runPostgresQuery").mockResolvedValue({ rows: [], rowCount: 1 } as never);
+      globalThis.fetch = vi.fn().mockResolvedValue({ ok: true }) as unknown as typeof fetch;
+
+      const okRes = await intakesPost(
+        new Request("http://localhost/api/intakes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: "Carlos",
+            email: "carlos@padaria.com.br",
+            phone: "(31) 98888-7777",
+            companyName: "Padaria",
+            documentNumber: "12.345.678/0001-90",
+            city: "BH",
+            state: "mg",
+            consumptionKwh: 12480,
+            total: 10920,
+            period: "2026-08",
+            fileKey: "invoices/1.pdf",
+            selectedProposalId: "PROP-1",
+            selectedProposal: { id: "PROP-1" },
+            consentGranted: true,
+            optInContact: true
+          })
+        })
+      );
+      expect(okRes.status).toBe(201);
+      const okData = await okRes.json();
+      expect(okData.persisted).toBe(true);
+      expect(okData.emailDelivered).toBe(true);
+      expect(querySpy).toHaveBeenCalledTimes(2);
+
+      // Cover teamNotified=false with acknowledgementSent=true and DB update catch branch
+      globalThis.fetch = vi
+        .fn()
+        .mockResolvedValueOnce({ ok: false })
+        .mockResolvedValueOnce({ ok: true }) as unknown as typeof fetch;
+      querySpy.mockResolvedValueOnce({ rows: [], rowCount: 1 } as never).mockRejectedValueOnce(new Error("update fail"));
+      const updateErrRes = await intakesPost(
+        new Request("http://localhost/api/intakes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: "cliente@empresa.com.br",
+            consumptionKwh: 5000,
+            total: 4000,
+            period: "2026-08",
+            consentGranted: true,
+            optInContact: true
+          })
+        })
+      );
+      expect(updateErrRes.status).toBe(201);
+
+      process.env.INTAKE_ENABLED = "true";
+      process.env.DEMO_DATA_ONLY = "false";
+      querySpy.mockRejectedValueOnce(new Error("db down"));
+      const dbFailRes = await intakesPost(
+        new Request("http://localhost/api/intakes", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-forwarded-for": "198.51.100.99"
+          },
+          body: JSON.stringify({
+            email: "cliente@empresa.com.br",
+            consumptionKwh: 5000,
+            total: 4000,
+            period: "2026-08",
+            consentGranted: true,
+            optInContact: true
+          })
+        })
+      );
+      expect(dbFailRes.status).toBe(503);
+
+      process.env.INTAKE_ENABLED = "false";
+      querySpy.mockRejectedValueOnce(new Error("db down demo"));
+      const dbFailDemoRes = await intakesPost(
+        new Request("http://localhost/api/intakes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            consumptionKwh: 5000,
+            total: 4000,
+            period: "2026-08",
+            consentGranted: true
+          })
+        })
+      );
+      expect(dbFailDemoRes.status).toBe(201);
+      expect((await dbFailDemoRes.json()).persisted).toBe(false);
+    });
   });
 
   describe("Rule: Portal Session API", () => {
@@ -503,11 +654,23 @@ describe("Feature: Next.js Route Handlers", () => {
       const logoutRes = await portalSessionDelete();
       expect(logoutRes.status).toBe(200);
       expect(logoutRes.headers.get("set-cookie")).toContain("Max-Age=0");
+
+      (process.env as Record<string, string | undefined>).NODE_ENV = "production";
+      process.env.DEMO_DATA_ONLY = "false";
+      const prodBlocked = await portalSessionPost(
+        new Request("http://localhost/api/portal/session", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ role: "ADMIN" })
+        })
+      );
+      expect(prodBlocked.status).toBe(403);
     });
   });
 
   describe("Rule: validation telemetry API", () => {
     it("Scenario: records an anonymous PME experiment event", async () => {
+      delete process.env.DATABASE_URL;
       const res = await experimentsPost(
         new Request("http://localhost/api/experiments", {
           method: "POST",
@@ -521,7 +684,7 @@ describe("Feature: Next.js Route Handlers", () => {
       );
 
       expect(res.status).toBe(201);
-      expect(await res.json()).toEqual({ status: "recorded" });
+      expect(await res.json()).toEqual({ status: "recorded", storage: "memory_per_instance" });
     });
 
     it("Scenario: rejects telemetry that contains an e-mail identifier", async () => {
@@ -554,6 +717,67 @@ describe("Feature: Next.js Route Handlers", () => {
 
       expect(res.status).toBe(400);
       expect((await res.json()).message).toBe("Não foi possível registrar o evento de validação.");
+    });
+
+    it("Scenario: persists and reads funnel telemetry via PostgreSQL with fallback on error", async () => {
+      process.env.DATABASE_URL = "postgresql://local:5432/milet";
+      const querySpy = vi.spyOn(postgresLib, "runPostgresQuery");
+
+      querySpy.mockResolvedValueOnce({ rows: [], rowCount: 1 } as never);
+      const postDbRes = await experimentsPost(
+        new Request("http://localhost/api/experiments", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            event: "diagnostico_step_viewed",
+            visitorId: "session-8b7e1f2a",
+            metadata: { step: 2, distributor: "Cemig", invalid: { nested: true } }
+          })
+        })
+      );
+      expect(postDbRes.status).toBe(201);
+      expect(await postDbRes.json()).toEqual({ status: "recorded", storage: "postgres" });
+
+      querySpy.mockRejectedValueOnce(new Error("insert err"));
+      const postFallbackRes = await experimentsPost(
+        new Request("http://localhost/api/experiments", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            event: "pme_landing_view",
+            visitorId: "session-8b7e1f2a",
+            variant: "A",
+            metadata: ["not-an-object"]
+          })
+        })
+      );
+      expect(postFallbackRes.status).toBe(201);
+      expect(await postFallbackRes.json()).toEqual({ status: "recorded", storage: "memory_per_instance" });
+
+      querySpy.mockResolvedValueOnce({
+        rows: [
+          {
+            event_name: "pme_landing_view",
+            visitor_id: "session-8b7e1f2a",
+            variant: null,
+            occurred_at: new Date("2026-12-06T10:00:00.000Z")
+          }
+        ],
+        rowCount: 1
+      } as never);
+      const getDbRes = await experimentsGet();
+      const getDbData = await getDbRes.json();
+      expect(getDbRes.status).toBe(200);
+      expect(getDbData.storage).toBe("postgres");
+      expect(getDbData.funnelCounts.pme_landing_view).toBe(1);
+
+      querySpy.mockResolvedValueOnce(null);
+      const getNullRes = await experimentsGet();
+      expect((await getNullRes.json()).storage).toBe("memory_per_instance");
+
+      querySpy.mockRejectedValueOnce(new Error("read err"));
+      const getErrRes = await experimentsGet();
+      expect((await getErrRes.json()).storage).toBe("memory_per_instance");
     });
   });
 });

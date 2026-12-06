@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ArrowLeft, ArrowRight, Receipt, CheckCircle, Lightning, IdentificationCard, ShieldCheck } from "@phosphor-icons/react";
 import { validateInvoice, formatCurrencyBRL, type InvoiceValidationErrors } from "@/domain/energy-engine";
+import { trackValidationEvent } from "@/lib/experiment-tracking";
 import type { InvoiceExtractedData } from "./step-invoice-upload";
 
 interface StepInvoiceReviewProps {
@@ -28,6 +29,27 @@ export function StepInvoiceReview({ invoice: initialInvoice, onBack, onComplete 
       setErrors(currentErrors);
       return;
     }
+
+    const trackedFields = [
+      "distributor",
+      "period",
+      "consumptionKwh",
+      "total",
+      "contractedDemandKw",
+      "voltageGroup",
+      "tariffFlag",
+      "tariffModality"
+    ] as const;
+    const editedFields = trackedFields.filter((field) => invoice[field] !== initialInvoice[field]);
+    if (editedFields.length > 0) {
+      trackValidationEvent("invoice_review_edited", undefined, {
+        editedCount: editedFields.length,
+        editedFields: editedFields.join(","),
+        distributor: String(invoice.distributor || "desconhecida"),
+        source: String(invoice.extractionSource || "manual")
+      });
+    }
+
     onComplete(invoice);
   };
 

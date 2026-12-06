@@ -6,6 +6,7 @@ import {
   computeAuditHash,
   getDefaultPortalPath,
   getPortalSessionSecret,
+  isDemoPortalAuthEnabled,
   parseCookieValue,
   signPortalSession,
   verifyPortalSession
@@ -13,12 +14,18 @@ import {
 
 const originalSecret = process.env.MILET_SESSION_SECRET;
 const originalNodeEnv = process.env.NODE_ENV;
+const originalDemoDataOnly = process.env.DEMO_DATA_ONLY;
 
 afterEach(() => {
   if (originalSecret === undefined) {
     delete process.env.MILET_SESSION_SECRET;
   } else {
     process.env.MILET_SESSION_SECRET = originalSecret;
+  }
+  if (originalDemoDataOnly === undefined) {
+    delete process.env.DEMO_DATA_ONLY;
+  } else {
+    process.env.DEMO_DATA_ONLY = originalDemoDataOnly;
   }
   (process.env as Record<string, string | undefined>).NODE_ENV = originalNodeEnv;
 });
@@ -52,6 +59,12 @@ describe("portal-auth", () => {
     expect(authenticateDemoAccount("desconhecido@empresa.com.br")).toBeNull();
     expect(authenticateDemoAccount("CONSUMIDOR")?.tenantId).toBe("t-consumidor-1");
     expect(authenticateDemoAccount("mesa@alvoradaenergia.com.br")?.role).toBe("COMERCIALIZADORA");
+
+    (process.env as Record<string, string | undefined>).NODE_ENV = "production";
+    process.env.DEMO_DATA_ONLY = "false";
+    expect(isDemoPortalAuthEnabled()).toBe(false);
+    process.env.DEMO_DATA_ONLY = "true";
+    expect(isDemoPortalAuthEnabled()).toBe(true);
   });
 
   it("signs, verifies, expires and detects tampering on HMAC-SHA256 portal tokens", async () => {

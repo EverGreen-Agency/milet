@@ -1,6 +1,7 @@
 "use client";
 
 import type { PmeVariant, TelemetryEventName } from "@/domain/experiments";
+import { hasAnalyticsConsent } from "@/lib/analytics-consent";
 import { captureValidationEvent } from "@/lib/posthog-client";
 
 const STORAGE_KEY = "milet-validation-session";
@@ -13,8 +14,20 @@ export function getValidationSessionId(): string {
   return generated;
 }
 
-export function trackValidationEvent(event: TelemetryEventName, variant?: PmeVariant): void {
-  // The local session id never leaves the browser. PostHog generates its own
-  // anonymous distinct id after the visitor opts in.
-  captureValidationEvent(event, variant);
+export function trackValidationEvent(
+  event: TelemetryEventName,
+  variant?: PmeVariant,
+  metadata?: Record<string, string | number | boolean>
+): void {
+  if (!hasAnalyticsConsent()) return;
+
+  const visitorId = getValidationSessionId();
+  captureValidationEvent(event, variant, metadata);
+
+  void fetch("/api/experiments", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ event, visitorId, variant, metadata }),
+    keepalive: true
+  }).catch(() => {});
 }

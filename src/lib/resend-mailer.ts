@@ -1,0 +1,181 @@
+export interface ResendConfig {
+  apiKey: string;
+  from: string;
+  replyTo?: string;
+  notificationTo: string;
+}
+
+export interface IntakeNotificationPayload {
+  protocolId: string;
+  profile: string;
+  name: string;
+  email: string;
+  phone?: string;
+  companyName?: string;
+  documentNumber?: string;
+  city?: string;
+  state?: string;
+  distributor: string;
+  consumptionKwh: number;
+  total: number;
+  contractedDemandKw: number;
+  voltageGroup: string;
+  period: string;
+  selectedProposalId?: string;
+  fileKey?: string | null;
+}
+
+export interface EmailDispatchResult {
+  teamNotified: boolean;
+  acknowledgementSent: boolean;
+  reason?: string;
+}
+
+export function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (char) => {
+    const entities: Record<string, string> = {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    };
+    return entities[char]!;
+  });
+}
+
+function clean(value: string | undefined): string {
+  return String(value ?? "").trim();
+}
+
+export function loadResendConfig(
+  env: Record<string, string | undefined> = process.env
+): ResendConfig | null {
+  const apiKey = clean(env.RESEND_API_KEY);
+  const from = clean(env.RESEND_FROM);
+  const notificationTo = clean(env.INTAKE_NOTIFICATION_TO);
+  const replyTo = clean(env.RESEND_REPLY_TO);
+
+  if (!apiKey || !from || !notificationTo) {
+    return null;
+  }
+
+  return {
+    apiKey,
+    from,
+    replyTo: replyTo || undefined,
+    notificationTo
+  };
+}
+
+async function sendResendEmail(
+  config: ResendConfig,
+  params: {
+    idempotencyKey: string;
+    to: string[];
+    replyTo?: string;
+    subject: string;
+    html: string;
+  },
+  httpFetch: typeof fetch
+): Promise<boolean> {
+  const response = await httpFetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${config.apiKey}`,
+      "content-type": "application/json",
+      "idempotency-key": params.idempotencyKey
+    },
+    body: JSON.stringify({
+      from: config.from,
+      to: params.to,
+      reply_to: params.replyTo,
+      subject: params.subject,
+      html: params.html
+    })
+  });
+  return response.ok;
+}
+
+function buildTeamHtml(input: IntakeNotificationPayload): string {
+  const row = (label: string, val?: string | number | null) =>
+    val !== undefined && val !== null && String(val).trim() !== ""
+      ? `<tr><th style="text-align:left;padding:4px 8px;">${escapeHtml(label)}</th><td style="padding:4px 8px;">${escapeHtml(String(val))}</td></tr>`
+      : "";
+
+  return `
+    <h2>Novo Diagnóstico Milet (${escapeHtml(input.protocolId)})</h2>
+    <table border="1" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">
+      ${row("Protocolo", input.protocolId)}
+      ${row("Perfil", input.profile)}
+      ${row("Empresa", input.companyName)}
+      ${row("CNPJ/CPF", input.documentNumber)}
+      ${row("Responsável", input.name)}
+      ${row("E-mail", input.email)}
+      ${row("WhatsApp/Tel", input.phone)}
+      ${row("Cidade/UF", input.city && input.state ? `${input.city}/${input.state}` : input.city || input.state)}
+      ${row("Distribuidora", input.distributor)}
+      ${row("Grupo Tarifário", input.voltageGroup)}
+      ${row("Consumo (kWh)", input.consumptionKwh)}
+      ${row("Demanda (kW)", input.contractedDemandKw)}
+      ${row("Valor Fatura (R$)", input.total)}
+      ${row("Período", input.period)}
+      ${row("Cenário Selecionado", input.selectedProposalId)}
+      ${row("Chave S3", input.fileKey)}
+    </table>
+  `;
+}
+
+function buildClientAckHtml(input: IntakeNotificationPayload): string {
+  const greeting = input.name ? escapeHtml(input.name) : "olá";
+  return `
+    <h2>Recebemos seu diagnóstico energético na Milet</h2>
+    <p>Olá, ${greeting}.</p>
+    <p>Seu protocolo oficial é <strong>${escapeHtml(input.protocolId)}</strong> para a unidade na concessionária <strong>${escapeHtml(input.distributor)}</strong> (${escapeHtml(String(input.consumptionKwh))} kWh/mês).</p>
+    <p>Nossa equipe técnica independente analisará os dados e entrará em contato para apresentar os próximos passos sem compromisso nem spread oculto.</p>
+    <p style="font-size:12px;color:#666;">Este e-mail confirma o recebimento da sua solicitação e não constitui proposta comercial vinculante.</p>
+  `;
+}
+
+export async function dispatchIntakeEmails(
+  input: IntakeNotificationPayload,
+  config: ResendConfig | null = loadResendConfig(),
+  httpFetch: typeof fetch = fetch
+): Promise<EmailDispatchResult> {
+  if (!config) {
+    return { teamNotified: false, acknowledgementSent: false, reason: "resend_unconfigured" };
+  }
+
+  try {
+    const teamNotified = await sendResendEmail(
+      config,
+      {
+        idempotencyKey: `milet-intake-team/${input.protocolId}`,
+        to: [config.notificationTo],
+        replyTo: input.email || config.replyTo,
+        subject: `[Milet] Novo Diagnóstico ${input.companyName || input.name} (${input.distributor})`,
+        html: buildTeamHtml(input)
+      },
+      httpFetch
+    );
+
+    let acknowledgementSent = false;
+    if (input.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email)) {
+      acknowledgementSent = await sendResendEmail(
+        config,
+        {
+          idempotencyKey: `milet-intake-ack/${input.protocolId}`,
+          to: [input.email],
+          replyTo: config.replyTo || config.notificationTo,
+          subject: `Recebemos seu diagnóstico na Milet · ${input.protocolId}`,
+          html: buildClientAckHtml(input)
+        },
+        httpFetch
+      );
+    }
+
+    return { teamNotified, acknowledgementSent };
+  } catch {
+    return { teamNotified: false, acknowledgementSent: false, reason: "resend_network_error" };
+  }
+}

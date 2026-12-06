@@ -89,6 +89,13 @@ export function getPortalSessionSecret(): string {
   return "milet-dev-demo-session-secret-v1";
 }
 
+export function isDemoPortalAuthEnabled(): boolean {
+  if (process.env.NODE_ENV === "production") {
+    return process.env.DEMO_DATA_ONLY === "true";
+  }
+  return true;
+}
+
 export function authenticateDemoAccount(emailOrRole: string): DemoPortalAccount | null {
   const normalized = emailOrRole.trim().toLowerCase();
   if (!normalized) return null;
