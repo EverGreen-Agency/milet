@@ -15,10 +15,10 @@ export interface RoadmapLane {
   cards: RoadmapCard[];
 }
 
-export const ROADMAP_UPDATED_AT = "22 nov 2026";
+export const ROADMAP_UPDATED_AT = "06 dez 2026";
 
 export const ROADMAP_INTRO =
-  "“Agora” representa a frente priorizada no backlog consolidado. O diagnóstico PME, `/login`, os 4 portais protegidos por RBAC e a fundação de contratos, PostgreSQL RLS e worker já somam 97 testes aprovados no repositório; deploy das últimas entregas em nuvem, OIDC corporativo e parceiros reais seguem pendentes.";
+  "“Agora” representa a frente priorizada no backlog consolidado. O diagnóstico público já conta com upload S3, OCR com validação determinística sem fallback falso, persistência em PostgreSQL (`public_intakes` e `funnel_events`), envio via Resend e cenários proporcionais à fatura; OIDC/Magic Link nos 4 portais e tabela tarifária automática da ANEEL seguem em implementação.";
 
 export const ROADMAP_LANES: RoadmapLane[] = [
   {
@@ -27,22 +27,22 @@ export const ROADMAP_LANES: RoadmapLane[] = [
     summary: "P0 · 15 histórias candidatas",
     cards: [
       {
-        status: { label: "Protótipo parcial", tone: "prototype" },
+        status: { label: "Implementado no código", tone: "implemented" },
         title: "Entender o caso e revisar a fatura",
         description:
-          "Descoberta inicial, entrada de uma fatura de demonstração e conferência humana antes do diagnóstico.",
+          "Descoberta inicial, upload S3 privado, leitura multimodal com checagem determinística sem fallback falso e conferência humana com medição de correções.",
         ids: ["EP-01", "F1.1", "F1.2", "US-001", "US-002", "US-003"],
         evidence:
-          "triagem, entrada sintética e revisão públicas em `/diagnostico`; leitura de fatura real ainda em testes assistidos.",
+          "fluxo público em `/diagnostico` conectado a S3, Gemini OCR validado, Postgres (`public_intakes` e `funnel_events`) e Resend; aguarda validação com leads orgânicos.",
       },
       {
         status: { label: "Protótipo parcial", tone: "prototype" },
         title: "Diagnosticar e comparar alternativas",
         description:
-          "Elegibilidade, linha de base, cenários explicáveis, solicitação e comparação padronizada de propostas.",
+          "Elegibilidade, linha de base, cenários proporcionais à fatura real e comparação padronizada sem spread oculto.",
         ids: ["EP-02", "F2.1", "F2.2", "F2.3", "EP-03", "F3.1", "F3.2", "F3.3", "US-006", "US-007", "US-008", "US-009", "US-010", "US-012", "US-013"],
         evidence:
-          "baseline, cenários e ranking all-in sintéticos testados em CI; contrato OpenAPI público, sem integração ou validação de mercado.",
+          "baseline, elegibilidade e cenários dinâmicos (`buildDynamicProposalsForInvoice`) testados em CI; cotações vinculantes de comercializadoras e base ANEEL em nuvem seguem pendentes.",
       },
       {
         status: { label: "Planejado", tone: "planned" },

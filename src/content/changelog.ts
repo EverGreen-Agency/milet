@@ -26,6 +26,33 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "entry-008",
+    number: "008",
+    area: "Diagnóstico Real, S3, Postgres & Funil",
+    railLabel: "Operação Real",
+    date: "2026-12-06",
+    dateLabel: "6 de dezembro de 2026",
+    dateShort: "06 DEZ",
+    status: { label: "Implementado no código", tone: "implemented" },
+    title: "Fim do fallback fake no diagnóstico: upload S3, OCR validado, persistência PostgreSQL/Resend e telemetria por etapa.",
+    problem:
+      "As rotas `/api/intakes` e `/api/extract-invoice` do App Router não salvavam leads nem arquivos no S3, devolviam dados da Padaria Horizonte se o OCR falhasse, exibiam propostas fixas independentes da fatura e permitiam login demo sem senha em produção.",
+    deliveries: [
+      "Upload real com assinatura AWS SigV4 (`src/lib/s3-storage.ts`) e remoção total do fallback sintético silencioso em `/api/extract-invoice`, substituído por validação determinística (`sanitizeAndCheckExtractedInvoice`) e opção explícita de preenchimento manual em caso de falha.",
+      "Persistência real de leads em `public_intakes` e eventos de funil em `funnel_events` (`009_public_intakes_and_telemetry.sql` + `src/lib/postgres.ts`) com disparo transacional via Resend (`src/lib/resend-mailer.ts`).",
+      "Substituição das propostas estáticas em `/diagnostico` por `buildDynamicProposalsForInvoice`, escalando cenários ACL e GD proporcionalmente à fatura analisada.",
+      "Instrumentação consentida do funil completo (etapas 1–5, sucesso/falha de OCR, campos corrigidos na conferência e escolha de proposta), botão de revogação LGPD no rodapé e trava do login demonstrativo sem senha em produção."
+    ],
+    evidence:
+      "Migração `009` validada em PGlite e suíte completa (static, foundation, Vercel e Next/Vitest) atualizada e aprovada após remoção dos mocks no diagnóstico.",
+    limit:
+      "Os 4 portais em `/portal/*` ainda operam em estado de demonstração local até a conexão de autenticação por Magic Link/OIDC e leitura direta do PostgreSQL; cenários de propostas usam premissas paramétricas até a ingestão automática das tarifas ANEEL.",
+    links: [
+      { label: "Testar diagnóstico", href: "/diagnostico" },
+      { label: "Ver roadmap", href: "/roadmap" }
+    ]
+  },
+  {
     id: "entry-007",
     number: "007",
     area: "Portais, Matching & Segurança",
