@@ -179,3 +179,40 @@ export async function dispatchIntakeEmails(
     return { teamNotified: false, acknowledgementSent: false, reason: "resend_network_error" };
   }
 }
+
+export async function sendPortalMagicLinkEmail(
+  params: { email: string; displayName: string; loginUrl: string },
+  env: Record<string, string | undefined> = process.env,
+  httpFetch: typeof fetch = fetch
+): Promise<boolean> {
+  const apiKey = clean(env.RESEND_API_KEY);
+  const from = clean(env.RESEND_FROM);
+  if (!apiKey || !from || !params.email) {
+    return false;
+  }
+
+  try {
+    const res = await httpFetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${apiKey}`,
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({
+        from,
+        to: [params.email],
+        subject: "Seu link de acesso aos Portais Milet",
+        html: `
+          <h2>Acesso aos Portais Milet</h2>
+          <p>Olá, ${escapeHtml(params.displayName)}.</p>
+          <p>Clique no link abaixo para entrar na sua área logada (válido por 15 minutos e uso único):</p>
+          <p><a href="${escapeHtml(params.loginUrl)}">${escapeHtml(params.loginUrl)}</a></p>
+          <p style="font-size:12px;color:#666;">Se você não solicitou este acesso, ignore este e-mail.</p>
+        `
+      })
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}

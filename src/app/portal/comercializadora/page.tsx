@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   CheckCircle,
   Eye,
@@ -44,6 +44,8 @@ const PIPELINE_CASES: readonly PortalCaseInput[] = [
 ];
 
 export default function SupplierPortalPage() {
+  const [pipelineCases, setPipelineCases] = useState<readonly PortalCaseInput[]>(PIPELINE_CASES);
+  const [dataSource, setDataSource] = useState<"loading" | "postgres" | "demo_memory">("loading");
   const [revealedIds, setRevealedIds] = useState<string[]>([]);
   const [energyCostBrl, setEnergyCostBrl] = useState<number>(4990);
   const [residualBrl, setResidualBrl] = useState<number>(2940);
@@ -52,19 +54,77 @@ export default function SupplierPortalPage() {
   const [submittedNote, setSubmittedNote] = useState<string | null>(null);
   const miletFeeBrl = 190;
 
+  useEffect(() => {
+    fetch("/api/portal/data")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (payload?.source === "postgres" && payload.data) {
+          setDataSource("postgres");
+          if (Array.isArray(payload.data.leads) && payload.data.leads.length > 0) {
+            setPipelineCases(
+              payload.data.leads.map((l: Record<string, unknown>) => ({
+                id: String(l.id),
+                tenantId: `t-intake-${String(l.id).slice(0, 8)}`,
+                companyName: String(l.companyLabel || "Unidade Anonimizada"),
+                documentNumber: String(l.maskedDocument || "**.***.***/****-**"),
+                distributor: String(l.distributor || "Cemig"),
+                submarket: (l.submarket || "SE/CO") as "SE/CO",
+                voltageGroup: String(l.voltageGroup || "A4"),
+                consumptionKwh: Number(l.consumptionKwh || 0),
+                contractedDemandKw: Number(l.contractedDemandKw || 0),
+                baselineTotalBrl: 10920,
+                consentShared: Boolean(l.identityRevealed)
+              }))
+            );
+          }
+        } else {
+          setDataSource("demo_memory");
+        }
+      })
+      .catch(() => setDataSource("demo_memory"));
+  }, []);
+
   const maskedPipeline = useMemo(
     () =>
-      PIPELINE_CASES.map((item) => ({
+      pipelineCases.map((item) => ({
         raw: item,
         masked: maskLeadForSupplier(item, revealedIds.includes(item.id))
       })),
-    [revealedIds]
+    [pipelineCases, revealedIds]
   );
 
   const totalAllIn = energyCostBrl + residualBrl + taxesBrl + miletFeeBrl;
-  const baseline = PIPELINE_CASES[0]!.baselineTotalBrl;
+  const baseline = pipelineCases[0]?.baselineTotalBrl ?? 10920;
   const saving = baseline - totalAllIn;
   const savingPercent = baseline > 0 ? ((saving / baseline) * 100).toFixed(1) : "0.0";
+
+  const handleSubmitProposal = async () => {
+    const firstCaseId = pipelineCases[0]?.id ?? "case-padaria-0001";
+    if (dataSource === "postgres") {
+      const res = await fetch("/api/portal/actions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "submit_proposal",
+          payload: {
+            caseId: firstCaseId,
+            discountPercentage: Number(savingPercent) > 0 ? Number(savingPercent) : 10,
+            contractTermMonths: termMonths
+          }
+        })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setSubmittedNote(
+          `Proposta ACL ${termMonths}m (${formatCurrencyBRL(totalAllIn)}/mês All-In) gravada no PostgreSQL (${data.proposalId}).`
+        );
+        return;
+      }
+    }
+    setSubmittedNote(
+      `Proposta ACL ${termMonths}m estruturada em ${formatCurrencyBRL(totalAllIn)}/mês All-In e vinculada ao caso ${firstCaseId}.`
+    );
+  };
 
   const toggleReveal = (id: string) => {
     setRevealedIds((prev) =>
@@ -78,6 +138,9 @@ export default function SupplierPortalPage() {
         <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--color-milet-amber-dark)] dark:text-[var(--color-milet-amber-light)]">
           <Factory weight="duotone" className="w-4 h-4" />
           <span>Mesa B2B · Comercializadora Varejista</span>
+          <span className="font-mono text-[10px] px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)]/75">
+            {dataSource === "postgres" ? "PostgreSQL Live" : dataSource === "loading" ? "Sincronizando..." : "Modo Demo Local"}
+          </span>
         </div>
         <h1 className="font-serif text-3xl font-bold tracking-tight">
           Originacão de Demandas Auditadas (SE/CO)
@@ -210,11 +273,7 @@ export default function SupplierPortalPage() {
 
           <button
             type="button"
-            onClick={() =>
-              setSubmittedNote(
-                `Proposta ACL ${termMonths}m estruturada em ${formatCurrencyBRL(totalAllIn)}/mês All-In e vinculada ao caso #0001.`
-              )
-            }
+            onClick={() => void handleSubmitProposal()}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold text-white milet-amber-gradient cursor-pointer"
           >
             <PaperPlaneTilt weight="bold" className="w-4 h-4" />

@@ -14,6 +14,7 @@ const migrations = [
   "007_portals_schema.sql",
   "008_portals_rls_grants.sql",
   "009_public_intakes_and_telemetry.sql",
+  "010_aneel_tariffs_and_portal_auth.sql",
 ];
 
 async function bootstrapPortalDatabase(): Promise<PGlite> {
@@ -42,12 +43,12 @@ test("portal migrations create all 5 multi-tenant tables and enforce append-only
       SELECT table_name
       FROM information_schema.tables
       WHERE table_schema = 'public'
-        AND table_name IN ('tenants', 'energy_cases', 'generation_assets', 'energy_proposals', 'audit_trail', 'public_intakes', 'funnel_events')
+        AND table_name IN ('tenants', 'energy_cases', 'generation_assets', 'energy_proposals', 'audit_trail', 'public_intakes', 'funnel_events', 'aneel_tariffs', 'portal_users', 'portal_magic_links')
       ORDER BY table_name
     `);
     assert.deepEqual(
       tables.rows.map((r) => r.table_name),
-      ["audit_trail", "energy_cases", "energy_proposals", "funnel_events", "generation_assets", "public_intakes", "tenants"]
+      ["aneel_tariffs", "audit_trail", "energy_cases", "energy_proposals", "funnel_events", "generation_assets", "portal_magic_links", "portal_users", "public_intakes", "tenants"]
     );
 
     await db.query(

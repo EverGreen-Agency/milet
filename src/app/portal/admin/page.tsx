@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
   CheckCircle,
@@ -280,6 +280,72 @@ export default function AdminPortalPage() {
   const [auditEvents, setAuditEvents] = useState<AuditRecord[]>([...INITIAL_AUDIT_EVENTS]);
   const [verifiedHashes, setVerifiedHashes] = useState<Record<string, string>>({});
   const [opFeedback, setOpFeedback] = useState<string | null>(null);
+  const [dataSource, setDataSource] = useState<"loading" | "postgres" | "demo_memory">("loading");
+  const [funnelSummary, setFunnelSummary] = useState<{ event: string; total: number }[]>([]);
+
+  useEffect(() => {
+    fetch("/api/portal/data")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (!payload) {
+          setDataSource("demo_memory");
+          return;
+        }
+        if (payload.source === "postgres" && payload.data) {
+          setDataSource("postgres");
+          if (Array.isArray(payload.data.intakes) && payload.data.intakes.length > 0) {
+            setCases(
+              payload.data.intakes.map((row: Record<string, unknown>) => ({
+                id: String(row.id),
+                tenantId: `t-intake-${String(row.id).slice(0, 8)}`,
+                companyName: String(row.company_name || row.lead_name || "Empresa PME"),
+                distributor: String(row.distributor || "N/A"),
+                voltageGroup: String(row.voltage_group || "A4"),
+                consumptionKwh: Number(row.consumption_kwh || 0),
+                stage: (CASE_STAGES.includes(row.stage as CaseStage) ? row.stage : "Triagem") as CaseStage,
+                miletFeeBrl: Math.max(120, Math.round((Number(row.consumption_kwh || 0) * 0.015) / 10) * 10),
+                owner: String(row.owner_name || "Backoffice Milet"),
+                slaLabel: String(row.protocol_id || "Recebido"),
+                consentShared: Boolean(row.opt_in_contact),
+                pendingAction: String(row.pending_action || "Conferir fatura e iniciar cotação RFQ"),
+                hasBlocker: Boolean(row.has_blocker)
+              }))
+            );
+          }
+          if (Array.isArray(payload.data.users) && payload.data.users.length > 0) {
+            setUsers(
+              payload.data.users.map((u: Record<string, unknown>) => ({
+                id: String(u.id),
+                name: String(u.display_name),
+                email: String(u.email),
+                organization: String(u.organization_name),
+                role: u.role as UserRole,
+                status: (u.status as UserStatus) || "Ativo",
+                lastAccess: u.last_access_at ? new Date(String(u.last_access_at)).toLocaleString("pt-BR") : "Aguardando"
+              }))
+            );
+          }
+          if (Array.isArray(payload.data.auditTrail) && payload.data.auditTrail.length > 0) {
+            setAuditEvents(
+              payload.data.auditTrail.map((ev: Record<string, unknown>) => ({
+                id: `AUD-${ev.id}`,
+                tenantId: String(ev.tenant_id),
+                action: String(ev.action),
+                resource: `${ev.resource_type}/${ev.resource_id}`,
+                payload: typeof ev.payload === "string" ? ev.payload : JSON.stringify(ev.payload),
+                recordedAt: new Date(String(ev.recorded_at)).toISOString().slice(0, 19).replace("T", " ")
+              }))
+            );
+          }
+          if (Array.isArray(payload.data.funnelSummary)) {
+            setFunnelSummary(payload.data.funnelSummary);
+          }
+        } else {
+          setDataSource("demo_memory");
+        }
+      })
+      .catch(() => setDataSource("demo_memory"));
+  }, []);
 
   const [inviteName, setInviteName] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
@@ -316,12 +382,23 @@ export default function AdminPortalPage() {
     ]);
   };
 
-  const advanceCaseStage = (caseId: string) => {
+  const advanceCaseStage = async (caseId: string) => {
+    const target = cases.find((c) => c.id === caseId);
+    if (!target) return;
+    const idx = CASE_STAGES.indexOf(target.stage);
+    const nextStage = CASE_STAGES[Math.min(CASE_STAGES.length - 1, idx + 1)]!;
+
+    if (dataSource === "postgres") {
+      await fetch("/api/portal/actions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "advance_case_stage", payload: { intakeId: caseId, nextStage } })
+      }).catch(() => {});
+    }
+
     setCases((prev) =>
       prev.map((item) => {
         if (item.id !== caseId) return item;
-        const idx = CASE_STAGES.indexOf(item.stage);
-        const nextStage = CASE_STAGES[Math.min(CASE_STAGES.length - 1, idx + 1)]!;
         appendAudit(
           item.tenantId,
           "CASE_STAGE_ADVANCED",
@@ -354,16 +431,27 @@ export default function AdminPortalPage() {
     );
   };
 
-  const handleToggleUserStatus = (userId: string) => {
+  const handleToggleUserStatus = async (userId: string) => {
+    const target = users.find((u) => u.id === userId);
+    if (!target) return;
+    const nextStatus: UserStatus =
+      target.status === "Pendente KYC"
+        ? "Ativo"
+        : target.status === "Ativo"
+          ? "Suspenso"
+          : "Ativo";
+
+    if (dataSource === "postgres") {
+      await fetch("/api/portal/actions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "toggle_user_status", payload: { userId, nextStatus } })
+      }).catch(() => {});
+    }
+
     setUsers((prev) =>
       prev.map((user) => {
         if (user.id !== userId) return user;
-        const nextStatus: UserStatus =
-          user.status === "Pendente KYC"
-            ? "Ativo"
-            : user.status === "Ativo"
-              ? "Suspenso"
-              : "Ativo";
         appendAudit("t-admin-milet", "USER_STATUS_CHANGED", `users/${user.id}`, `${user.status}->${nextStatus}`);
         setInviteNotice(`Status de acesso de ${user.name} atualizado para ${nextStatus}.`);
         return { ...user, status: nextStatus };
@@ -371,7 +459,7 @@ export default function AdminPortalPage() {
     );
   };
 
-  const handleInviteUser = (e: React.FormEvent) => {
+  const handleInviteUser = async (e: React.FormEvent) => {
     e.preventDefault();
     setInviteError(null);
     setInviteNotice(null);
@@ -379,8 +467,33 @@ export default function AdminPortalPage() {
       setInviteError("Preencha nome, e-mail corporativo válido e organização/tenant.");
       return;
     }
+
+    let createdId = `usr-0${users.length + 1}`;
+    if (dataSource === "postgres") {
+      const res = await fetch("/api/portal/actions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "invite_user",
+          payload: {
+            name: inviteName.trim(),
+            email: inviteEmail.trim().toLowerCase(),
+            organization: inviteOrg.trim(),
+            role: inviteRole
+          }
+        })
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        setInviteError(err.message || "Falha ao salvar convite no banco.");
+        return;
+      }
+      const data = await res.json();
+      if (data.id) createdId = data.id;
+    }
+
     const created: ManagedUser = {
-      id: `usr-0${users.length + 1}`,
+      id: createdId,
       name: inviteName.trim(),
       email: inviteEmail.trim().toLowerCase(),
       organization: inviteOrg.trim(),
@@ -420,6 +533,9 @@ export default function AdminPortalPage() {
           <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--color-milet-amber-dark)] dark:text-[var(--color-milet-amber-light)]">
             <Gear weight="duotone" className="w-4 h-4" />
             <span>Central de Operações · Backoffice Milet</span>
+            <span className="font-mono text-[10px] px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)]/75">
+              {dataSource === "postgres" ? "PostgreSQL Live" : dataSource === "loading" ? "Sincronizando..." : "Modo Demo Local"}
+            </span>
           </div>
           <h1 className="font-serif text-3xl font-bold tracking-tight">
             Operação Assistida, Usuários e Concierge
@@ -500,6 +616,27 @@ export default function AdminPortalPage() {
 
       {activeTab === "concierge" ? (
         <div className="space-y-6">
+          {funnelSummary.length > 0 ? (
+            <section className="p-5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-3">
+              <div className="text-xs font-bold uppercase tracking-wider text-[var(--foreground)]/70">
+                Telemetria de Funil Persistida (`funnel_events`)
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {funnelSummary.map((item) => (
+                  <div
+                    key={item.event}
+                    className="px-3 py-1.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-mono"
+                  >
+                    <span className="text-[var(--foreground)]/70">{item.event}: </span>
+                    <strong className="text-[var(--color-milet-amber-dark)] dark:text-[var(--color-milet-amber-light)]">
+                      {item.total}
+                    </strong>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
           <section className="p-6 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>

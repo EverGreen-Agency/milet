@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CheckCircle, Plus, SunHorizon, Warning } from "@phosphor-icons/react";
 import {
   allocateConsumerToAsset,
@@ -26,6 +26,7 @@ const INITIAL_ASSET: GenerationAssetPool = {
 
 export default function GeneratorPortalPage() {
   const [asset, setAsset] = useState<GenerationAssetPool>(INITIAL_ASSET);
+  const [dataSource, setDataSource] = useState<"loading" | "postgres" | "demo_memory">("loading");
   const [allocationKwh, setAllocationKwh] = useState<number>(3200);
   const [allocationStatus, setAllocationStatus] = useState<string | null>(null);
   const [allocationError, setAllocationError] = useState<string | null>(null);
@@ -38,11 +39,53 @@ export default function GeneratorPortalPage() {
   const [formErrors, setFormErrors] = useState<readonly string[]>([]);
   const [createdNotice, setCreatedNotice] = useState<string | null>(null);
 
-  const runAllocation = (amount: number) => {
+  useEffect(() => {
+    fetch("/api/portal/data")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (payload?.source === "postgres" && payload.data) {
+          setDataSource("postgres");
+          const first = payload.data.assets?.[0];
+          if (first) {
+            setAsset({
+              id: String(first.id),
+              tenantId: String(first.tenant_id),
+              name: String(first.name),
+              modality: "GD_COMPARTILHADA",
+              submarket: "SE/CO",
+              distributor: String(first.distributor),
+              capacityKw: Number(first.capacity_kw),
+              availableKwhMonth: Number(first.available_kw),
+              discountPercent: 18
+            });
+          }
+        } else {
+          setDataSource("demo_memory");
+        }
+      })
+      .catch(() => setDataSource("demo_memory"));
+  }, []);
+
+  const runAllocation = async (amount: number) => {
     setAllocationError(null);
     setAllocationStatus(null);
     try {
       const updated = allocateConsumerToAsset(asset, amount);
+      if (dataSource === "postgres") {
+        const res = await fetch("/api/portal/actions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "allocate_asset", payload: { assetId: asset.id, amountKwh: amount } })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setAsset({ ...updated, availableKwhMonth: Number(data.availableKwhMonth) });
+          setAllocationStatus(
+            `Cota de ${amount.toLocaleString("pt-BR")} kWh/mês alocada no PostgreSQL. Saldo: ${Number(data.availableKwhMonth).toLocaleString("pt-BR")} kWh/mês.`
+          );
+          return;
+        }
+      }
       setAsset(updated);
       setAllocationStatus(
         `Cota de ${amount.toLocaleString("pt-BR")} kWh/mês alocada. Saldo restante: ${updated.availableKwhMonth.toLocaleString("pt-BR")} kWh/mês.`
@@ -52,7 +95,7 @@ export default function GeneratorPortalPage() {
     }
   };
 
-  const handleRegisterAsset = (e: React.FormEvent) => {
+  const handleRegisterAsset = async (e: React.FormEvent) => {
     e.preventDefault();
     setCreatedNotice(null);
     const errors = validateGenerationAssetInput({
@@ -64,6 +107,39 @@ export default function GeneratorPortalPage() {
     });
     setFormErrors(errors);
     if (errors.length === 0) {
+      if (dataSource === "postgres") {
+        const res = await fetch("/api/portal/actions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "register_asset",
+            payload: {
+              name: newName.trim(),
+              distributor: newDistributor.trim(),
+              submarket: newSubmarket,
+              capacityKw: newCapacityKw,
+              availableKwhMonth: newAvailableKwh
+            }
+          })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setAsset({
+            id: data.assetId,
+            tenantId: asset.tenantId,
+            name: newName.trim(),
+            modality: "GD_COMPARTILHADA",
+            submarket: newSubmarket,
+            distributor: newDistributor.trim(),
+            capacityKw: newCapacityKw,
+            availableKwhMonth: newAvailableKwh,
+            discountPercent: 18
+          });
+          setCreatedNotice(`Ativo ${newName.trim()} persistido no PostgreSQL (${data.assetId}).`);
+          setNewName("");
+          return;
+        }
+      }
       setCreatedNotice(
         `Ativo ${newName.trim()} (${newDistributor.trim()} · ${newSubmarket}) validado contra o contrato @milet/contracts e pronto para oferta GD.`
       );
@@ -79,6 +155,9 @@ export default function GeneratorPortalPage() {
         <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--color-milet-amber-dark)] dark:text-[var(--color-milet-amber-light)]">
           <SunHorizon weight="duotone" className="w-4 h-4" />
           <span>Portal de Usinas &amp; Consórcios GD</span>
+          <span className="font-mono text-[10px] px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)]/75">
+            {dataSource === "postgres" ? "PostgreSQL Live" : dataSource === "loading" ? "Sincronizando..." : "Modo Demo Local"}
+          </span>
         </div>
         <h1 className="font-serif text-3xl font-bold tracking-tight">
           Lastro de Energia e Alocação de Cotas

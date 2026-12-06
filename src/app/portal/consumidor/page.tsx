@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -79,13 +79,57 @@ const ASSETS: readonly GenerationAssetPool[] = [
 ];
 
 export default function ConsumerPortalPage() {
+  const [caseData, setCaseData] = useState<PortalCaseInput>(BASE_CASE);
   const [consentShared, setConsentShared] = useState<boolean>(true);
   const [selectedOfferId, setSelectedOfferId] = useState<string>("off-acl-alvorada");
+  const [dataSource, setDataSource] = useState<"loading" | "postgres" | "demo_memory">("loading");
+
+  useEffect(() => {
+    fetch("/api/portal/data")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (payload?.source === "postgres" && payload.data) {
+          setDataSource("postgres");
+          const first = payload.data.intakes?.[0];
+          if (first) {
+            setCaseData({
+              id: String(first.id),
+              tenantId: payload.tenantId,
+              companyName: String(first.company_name || first.lead_name),
+              documentNumber: String(first.document_number || "Não informado"),
+              distributor: String(first.distributor || "Cemig"),
+              submarket: "SE/CO",
+              voltageGroup: String(first.voltage_group || "A4"),
+              consumptionKwh: Number(first.consumption_kwh || 12480),
+              contractedDemandKw: Number(first.contracted_demand_kw || 0),
+              baselineTotalBrl: Number(first.total_brl || 10920),
+              consentShared: Boolean(first.opt_in_contact)
+            });
+            setConsentShared(Boolean(first.opt_in_contact));
+          }
+        } else {
+          setDataSource("demo_memory");
+        }
+      })
+      .catch(() => setDataSource("demo_memory"));
+  }, []);
 
   const activeCase = useMemo(
-    () => ({ ...BASE_CASE, consentShared }),
-    [consentShared]
+    () => ({ ...caseData, consentShared }),
+    [caseData, consentShared]
   );
+
+  const handleToggleConsent = async () => {
+    const nextValue = !consentShared;
+    setConsentShared(nextValue);
+    if (dataSource === "postgres") {
+      await fetch("/api/portal/actions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "toggle_consent", payload: { optInContact: nextValue } })
+      }).catch(() => {});
+    }
+  };
 
   const matches = useMemo(
     () => matchCaseToOffers(activeCase, OFFERS, ASSETS, 2026),
@@ -107,12 +151,15 @@ export default function ConsumerPortalPage() {
           <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--color-milet-amber-dark)] dark:text-[var(--color-milet-amber-light)]">
             <Buildings weight="duotone" className="w-4 h-4" />
             <span>Portal do Consumidor PME</span>
+            <span className="font-mono text-[10px] px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)]/75">
+              {dataSource === "postgres" ? "PostgreSQL Live" : dataSource === "loading" ? "Sincronizando..." : "Modo Demo Local"}
+            </span>
           </div>
           <h1 className="font-serif text-3xl font-bold tracking-tight">
-            {BASE_CASE.companyName}
+            {activeCase.companyName}
           </h1>
           <p className="text-sm text-[var(--foreground)]/70">
-            Unidade {BASE_CASE.distributor} · Grupo {BASE_CASE.voltageGroup} · {BASE_CASE.consumptionKwh.toLocaleString("pt-BR")} kWh/mês · Demanda {BASE_CASE.contractedDemandKw} kW
+            Unidade {activeCase.distributor} · Grupo {activeCase.voltageGroup} · {activeCase.consumptionKwh.toLocaleString("pt-BR")} kWh/mês · Demanda {activeCase.contractedDemandKw} kW
           </p>
         </div>
 
@@ -129,7 +176,7 @@ export default function ConsumerPortalPage() {
         <div className="p-5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-1">
           <div className="text-xs text-[var(--foreground)]/65">Fatura Atual (Cativo)</div>
           <div className="text-2xl font-bold font-mono">
-            {formatCurrencyBRL(BASE_CASE.baselineTotalBrl)}
+            {formatCurrencyBRL(activeCase.baselineTotalBrl)}
           </div>
           <div className="text-xs text-[var(--foreground)]/60">Base regulada para equalização</div>
         </div>
@@ -244,7 +291,7 @@ export default function ConsumerPortalPage() {
           </div>
           <button
             type="button"
-            onClick={() => setConsentShared((prev) => !prev)}
+            onClick={() => void handleToggleConsent()}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-[var(--background)] border border-[var(--border-strong)] hover:border-[var(--color-milet-amber)] cursor-pointer"
           >
             {consentShared ? (

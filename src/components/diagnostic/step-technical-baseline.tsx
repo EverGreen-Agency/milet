@@ -1,8 +1,18 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, ShieldCheck, CheckCircle, WarningCircle, Scales, Lightning, ChartPieSlice } from "@phosphor-icons/react";
 import { formatCurrencyBRL, evaluateEligibility, type EligibilityResult } from "@/domain/energy-engine";
 import type { InvoiceExtractedData } from "./step-invoice-upload";
+
+interface AneelTariffView {
+  modalidade: string;
+  postoTarifario: string;
+  unidade: string;
+  vlrTusd: number;
+  vlrTe: number;
+  resolucao: string;
+}
 
 interface StepTechnicalBaselineProps {
   invoice: InvoiceExtractedData;
@@ -14,6 +24,25 @@ export function StepTechnicalBaseline({ invoice, onBack, onComplete }: StepTechn
   const total = invoice.total || 10920;
   const kwh = invoice.consumptionKwh || 12480;
   const eligibility: EligibilityResult[] = evaluateEligibility(invoice);
+  const [aneelTariffs, setAneelTariffs] = useState<AneelTariffView[]>([]);
+  const [aneelAgent, setAneelAgent] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!invoice.distributor) return;
+    const params = new URLSearchParams({
+      distributor: invoice.distributor,
+      voltageGroup: invoice.voltageGroup || "A4"
+    });
+    fetch(`/api/tariffs?${params.toString()}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.records && Array.isArray(data.records) && data.records.length > 0) {
+          setAneelTariffs(data.records.slice(0, 3));
+          setAneelAgent(String(data.sigAgente || invoice.distributor));
+        }
+      })
+      .catch(() => {});
+  }, [invoice.distributor, invoice.voltageGroup]);
 
   // Decomposição calculada proporcional de custos regulatórios do setor elétrico brasileiro.
   // Bandeira verde não tem acréscimo: a parcela de bandeiras volta para a energia.
@@ -73,6 +102,31 @@ export function StepTechnicalBaseline({ invoice, onBack, onComplete }: StepTechn
           </p>
         </div>
       </div>
+
+      {aneelTariffs.length > 0 ? (
+        <div className="p-5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs font-bold uppercase tracking-wider text-[var(--color-milet-amber-dark)] dark:text-[var(--color-milet-amber-light)]">
+              Referência Oficial ANEEL (Dados Abertos · {aneelAgent} · {invoice.voltageGroup || "A4"})
+            </div>
+            <span className="text-[11px] font-mono text-[var(--foreground)]/60">
+              {aneelTariffs[0]?.resolucao}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            {aneelTariffs.map((t, idx) => (
+              <div key={`${t.modalidade}-${t.postoTarifario}-${idx}`} className="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1">
+                <div className="font-semibold text-[var(--foreground)]">
+                  {t.modalidade} · {t.postoTarifario}
+                </div>
+                <div className="font-mono text-[11px] text-[var(--foreground)]/75">
+                  TUSD: R$ {t.vlrTusd.toFixed(2)}/{t.unidade} · TE: R$ {t.vlrTe.toFixed(2)}/{t.unidade}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       {/* Gráfico Visual Empilhado de Baseline */}
       <div className="p-6 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-6">

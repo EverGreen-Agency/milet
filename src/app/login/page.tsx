@@ -61,8 +61,11 @@ const PROFILE_CARDS: readonly ProfileCard[] = [
 
 export default function PortalLoginPage() {
   const [selectedEmail, setSelectedEmail] = useState<string>(PROFILE_CARDS[0]!.email);
+  const [magicEmail, setMagicEmail] = useState<string>("");
   const [nextPath, setNextPath] = useState<string | null>(null);
   const [demoAuthEnabled, setDemoAuthEnabled] = useState<boolean>(true);
+  const [magicLinkEnabled, setMagicLinkEnabled] = useState<boolean>(false);
+  const [magicNotice, setMagicNotice] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -73,15 +76,61 @@ export default function PortalLoginPage() {
       setNextPath(nextParam);
     }
 
+    const magicToken = params.get("token");
+    if (magicToken) {
+      setIsSubmitting(true);
+      fetch("/api/portal/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "verify_token", token: magicToken })
+      })
+        .then(async (res) => {
+          const payload = await res.json();
+          if (!res.ok) throw new Error(payload.message || "Link de acesso inválido.");
+          window.location.assign(String(payload.redirectTo || "/portal/consumidor"));
+        })
+        .catch((err: unknown) => {
+          setErrorMessage(err instanceof Error ? err.message : "Erro ao validar link de acesso.");
+          setIsSubmitting(false);
+        });
+      return;
+    }
+
     fetch("/api/portal/session")
       .then((res) => (res.ok || res.status === 401 ? res.json() : null))
       .then((data) => {
         if (data && typeof data.demoAuthEnabled === "boolean") {
           setDemoAuthEnabled(data.demoAuthEnabled);
         }
+        if (data && typeof data.magicLinkEnabled === "boolean") {
+          setMagicLinkEnabled(data.magicLinkEnabled);
+        }
       })
       .catch(() => {});
   }, []);
+
+  const handleRequestMagicLink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+    setErrorMessage(null);
+    setMagicNotice(null);
+    try {
+      const response = await fetch("/api/portal/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "request_link", email: magicEmail })
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload.message || "Não foi possível enviar o link.");
+      }
+      setMagicNotice("Enviamos um link único de acesso (válido por 15 minutos) para o seu e-mail.");
+    } catch (err: unknown) {
+      setErrorMessage(err instanceof Error ? err.message : "Erro ao solicitar link.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   const handleLogin = async (emailToUse: string) => {
     setIsSubmitting(true);
@@ -129,6 +178,43 @@ export default function PortalLoginPage() {
             Acesso protegido por sessão assinada em cookie <code className="font-mono text-xs px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)]">HttpOnly</code> (HMAC-SHA256) e middleware RBAC por papel. Estrutura pronta para integração OIDC/SSO e MFA em produção.
           </p>
         </div>
+
+        {magicLinkEnabled ? (
+          <form
+            onSubmit={handleRequestMagicLink}
+            className="p-6 rounded-2xl bg-[var(--card)] border border-[var(--color-milet-amber)]/40 space-y-4"
+          >
+            <div className="space-y-1">
+              <h2 className="font-serif text-lg font-bold">Entrar com Magic Link (E-mail Corporativo)</h2>
+              <p className="text-xs text-[var(--foreground)]/70">
+                Se você já enviou um diagnóstico ou foi convidado pelo administrador, informe seu e-mail para receber um link único de acesso.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 items-end">
+              <input
+                type="email"
+                value={magicEmail}
+                onChange={(e) => setMagicEmail(e.target.value)}
+                placeholder="voce@suaempresa.com.br"
+                required
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--background)] border border-[var(--border-strong)] font-mono text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-milet-amber)]/40"
+              />
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold text-white milet-amber-gradient shadow-sm hover:brightness-105 transition-all cursor-pointer disabled:opacity-60"
+              >
+                <span>{isSubmitting ? "Enviando..." : "Receber Link de Acesso"}</span>
+                <ArrowRight weight="bold" className="w-4 h-4" />
+              </button>
+            </div>
+            {magicNotice ? (
+              <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-medium">
+                {magicNotice}
+              </div>
+            ) : null}
+          </form>
+        ) : null}
 
         {!demoAuthEnabled ? (
           <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs flex items-center gap-2.5 text-rose-700 dark:text-rose-300">

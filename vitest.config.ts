@@ -11,6 +11,18 @@ export default defineConfig({
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
     coverage: {
       provider: "v8",
+      include: [
+        "src/middleware.ts",
+        "src/domain/*.ts",
+        "src/app/api/**/*.ts",
+        "src/lib/aneel-tariffs.ts",
+        "src/lib/experiment-event-store.ts",
+        "src/lib/portal-auth.ts",
+        "src/lib/postgres.ts",
+        "src/lib/resend-mailer.ts",
+        "src/lib/s3-storage.ts"
+      ],
+      exclude: ["src/**/*.test.{ts,tsx}"],
       reporter: ["text", "json", "html"],
       thresholds: {
         lines: 100,

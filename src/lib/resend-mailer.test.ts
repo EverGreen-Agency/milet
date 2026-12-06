@@ -3,6 +3,7 @@ import {
   dispatchIntakeEmails,
   escapeHtml,
   loadResendConfig,
+  sendPortalMagicLinkEmail,
   type IntakeNotificationPayload
 } from "./resend-mailer";
 
@@ -111,5 +112,32 @@ describe("resend-mailer", () => {
       acknowledgementSent: false,
       reason: "resend_network_error"
     });
+  });
+
+  it("sends portal Magic Link emails and fails safely when unconfigured or offline", async () => {
+    expect(
+      await sendPortalMagicLinkEmail(
+        { email: "a@b.com", displayName: "Ana", loginUrl: "https://milet.vercel.app/login?token=1" },
+        {}
+      )
+    ).toBe(false);
+
+    const okFetch = vi.fn().mockResolvedValue({ ok: true });
+    expect(
+      await sendPortalMagicLinkEmail(
+        { email: "a@b.com", displayName: "Ana", loginUrl: "https://milet.vercel.app/login?token=1" },
+        { RESEND_API_KEY: "re_123", RESEND_FROM: "contato@milet.com.br" },
+        okFetch as unknown as typeof fetch
+      )
+    ).toBe(true);
+
+    const errFetch = vi.fn().mockRejectedValue(new Error("net"));
+    expect(
+      await sendPortalMagicLinkEmail(
+        { email: "a@b.com", displayName: "Ana", loginUrl: "https://milet.vercel.app/login?token=1" },
+        { RESEND_API_KEY: "re_123", RESEND_FROM: "contato@milet.com.br" },
+        errFetch as unknown as typeof fetch
+      )
+    ).toBe(false);
   });
 });
