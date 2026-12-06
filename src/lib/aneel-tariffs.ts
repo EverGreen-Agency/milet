@@ -22,14 +22,16 @@ const DISTRIBUTOR_ALIASES: Record<string, string> = {
   "cemig-d": "CEMIG-D",
   "cpfl paulista": "CPFL-PAULISTA",
   cpfl: "CPFL-PAULISTA",
-  "enel sp": "ENEL SP",
-  enel: "ENEL SP",
-  light: "LIGHT",
+  "enel sp": "ELETROPAULO",
+  enel: "ELETROPAULO",
+  eletropaulo: "ELETROPAULO",
+  light: "LIGHT SESA",
   copel: "COPEL-DIS",
-  celesc: "CELESC-DIS",
+  celesc: "CELESC",
   elektro: "ELEKTRO",
   coelba: "COELBA",
-  celpe: "CELPE"
+  celpe: "Neoenergia PE",
+  "edp sp": "EDP SP"
 };
 
 export function normalizeDistributorSigla(distributor: string): string {
