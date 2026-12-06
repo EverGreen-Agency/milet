@@ -71,10 +71,13 @@ export function mapCkanRecordsToTariffs(
     .filter((rec) => {
       const base = String(rec.DscBaseTarifaria ?? "");
       const detail = String(rec.DscDetalhe ?? "");
+      const modalidade = String(rec.DscModalidadeTarifaria ?? "");
       const end = String(rec.DatFimVigencia ?? "");
       return (
         base === "Tarifa de Aplicação" &&
         (detail === "Não se aplica" || detail === "") &&
+        modalidade !== "Geração" &&
+        modalidade !== "Distribuição" &&
         end >= referenceDate
       );
     })
@@ -162,9 +165,10 @@ export async function lookupAneelTariffs(params: {
     const filters = JSON.stringify({
       SigAgente: sigAgente,
       DscSubGrupo: subgrupo,
-      DscBaseTarifaria: "Tarifa de Aplicação"
+      DscBaseTarifaria: "Tarifa de Aplicação",
+      DscDetalhe: "Não se aplica"
     });
-    const url = `${ANEEL_CKAN_ENDPOINT}?resource_id=${ANEEL_TARIFFS_RESOURCE_ID}&filters=${encodeURIComponent(filters)}&limit=50`;
+    const url = `${ANEEL_CKAN_ENDPOINT}?resource_id=${ANEEL_TARIFFS_RESOURCE_ID}&filters=${encodeURIComponent(filters)}&sort=${encodeURIComponent("DatInicioVigencia desc")}&limit=25`;
     const res = await httpFetch(url, { signal: AbortSignal.timeout(6000) });
     if (!res.ok) {
       return { source: "unavailable", sigAgente, records: [] };

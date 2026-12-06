@@ -47,6 +47,26 @@ describe("aneel-tariffs", () => {
           SigAgente: "CEMIG-D",
           DscBaseTarifaria: "Tarifa de Aplicação",
           DscSubGrupo: "A4",
+          DscModalidadeTarifaria: "Geração",
+          DscDetalhe: "Não se aplica",
+          DatFimVigencia: "2027-05-27",
+          VlrTUSD: "13,57",
+          VlrTE: ",00"
+        },
+        {
+          SigAgente: "CEMIG-D",
+          DscBaseTarifaria: "Tarifa de Aplicação",
+          DscSubGrupo: "A4",
+          DscModalidadeTarifaria: "Distribuição",
+          DscDetalhe: "Não se aplica",
+          DatFimVigencia: "2027-05-27",
+          VlrTUSD: "24,91",
+          VlrTE: ",00"
+        },
+        {
+          SigAgente: "CEMIG-D",
+          DscBaseTarifaria: "Tarifa de Aplicação",
+          DscSubGrupo: "A4",
           DscModalidadeTarifaria: "Verde",
           DscDetalhe: "Não se aplica",
           NomPostoTarifario: "Ponta",
