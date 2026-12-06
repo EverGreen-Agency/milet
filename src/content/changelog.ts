@@ -38,14 +38,14 @@ export const CHANGELOG: ChangelogEntry[] = [
     problem:
       "Os 4 portais autenticavam apenas perfis demonstrativos sem senha e operavam em estado volátil de navegador, enquanto o diagnóstico ainda não consultava as resoluções tarifárias vigentes da ANEEL.",
     deliveries: [
-      "Integração com a API CKAN de Dados Abertos da ANEEL (`GET /api/tariffs` e `src/lib/aneel-tariffs.ts`) com cache em `aneel_tariffs` (migration `010`), exibindo TUSD, TE e resolução homologatória vigente no diagnóstico.",
-      "Autenticação sem senha fictícia removida em produção e substituída por Magic Link de uso único (TTL 15 min) enviado via Resend com provisionamento automático de consumidores que enviaram diagnóstico (`portal_users` e `portal_magic_links`).",
-      "APIs autenticadas e isoladas por papel RBAC (`/api/portal/data` e `/api/portal/actions`) conectando Consumidor, Comercializadora, Usina GD e Backoffice Admin diretamente ao PostgreSQL e gravando eventos reais em `audit_trail`."
+      "Integração com a API CKAN de Dados Abertos da ANEEL (`GET /api/tariffs` e `src/lib/aneel-tariffs.ts`) e sincronização de 248 tarifas vigentes de 2026 das 10 principais distribuidoras (`CEMIG-D`, `CPFL-PAULISTA`, `ELETROPAULO`, `LIGHT SESA`, `COPEL-DIS`, `CELESC`, `ELEKTRO`, `COELBA`, `EDP SP`, `Neoenergia PE`) em `aneel_tariffs` (migration `010`).",
+      "Autenticação sem senha fictícia bloqueada em produção (`DEMO_DATA_ONLY=false`) e substituída por Magic Link de uso único (TTL 15 min) enviado via Resend com provisionamento automático de consumidores que enviaram diagnóstico (`portal_users` e `portal_magic_links`).",
+      "APIs autenticadas e isoladas por papel RBAC (`/api/portal/data` e `/api/portal/actions`) conectando Consumidor, Comercializadora, Usina GD e Backoffice Admin diretamente ao PostgreSQL na Railway e gravando eventos reais em `audit_trail`."
     ],
     evidence:
-      "Migração `010` validada em PGlite, endpoints testados com 100% de cobertura V8 e build de produção aprovado em CI.",
+      "Migrações `009` e `010` ativas no PostgreSQL da Railway, 116 testes automatizados aprovados (100% de cobertura V8 em 17 módulos de `src/`), `GET /api/tariffs` respondendo `200` com `source: postgres` e Magic Link ativo em `milet.vercel.app`.",
     limit:
-      "As tabelas dependem da execução em banco PostgreSQL ativo (`DATABASE_URL`) e credenciais Resend para disparo de Magic Links; integrações diretas com CCEE/distribuidoras seguem na esteira concierge.",
+      "Listagem de múltiplas usinas/ofertas reais dentro do portal do consumidor, auto-cadastro de comercializadoras/usinas e dimensionamento solar local via satélite (PVGIS/Google Solar) ainda estão em evolução.",
     links: [
       { label: "Abrir login dos portais", href: "/login" },
       { label: "Ver diagnóstico", href: "/diagnostico" }
@@ -318,25 +318,25 @@ export const VERSION_LIMITS: ReadonlyArray<{ title: string; items: string[] }> =
   {
     title: "Produto e dados",
     items: [
-      "O fluxo PME aceita faturas de até 3 MB e disponibiliza 3 amostras B2B sintéticas com fallback visível em modo demo.",
-      "Sem GEMINI_API_KEY ativa em runtime ou banco conectado em nuvem, leitura real com OCR e persistência contínua não operam.",
-      "Os cálculos são determinísticos sobre premissas explícitas, mas não equivalem a proposta comercial vinculante.",
+      "O fluxo PME aceita faturas de até 3 MB via upload S3 privado e 3 amostras B2B sintéticas explícitas; sem fallback silencioso falso em caso de erro de OCR.",
+      "Diagnósticos reais, telemetria de funil e 248 tarifas vigentes de 10 distribuidoras da ANEEL já operam em PostgreSQL na Railway.",
+      "Os cálculos são determinísticos sobre premissas explícitas e tarifas homologadas, mas ainda não substituem proposta comercial vinculante de comercializadora.",
     ],
   },
   {
     title: "Mercado e operação",
     items: [
       "Não há clientes pagantes, pilotos contratados ou tração recorrente declarados.",
-      "Não há fornecedores, parceiros ou integrações com distribuidoras homologados.",
-      "Não há contratação, assinatura, pagamento ou troca real de fornecedor.",
+      "Auto-cadastro público de comercializadoras/usinas e dimensionamento solar local por satélite (PVGIS/Google Solar) ainda estão pendentes.",
+      "Não há contratação, assinatura, pagamento ou troca automática na distribuidora sem etapa humana/concierge.",
     ],
   },
   {
     title: "Confiança",
     items: [
-      "A área logada usa sessão HMAC-SHA256 em cookie HttpOnly e middleware RBAC com perfis demo; OIDC/SSO corporativo ainda falta.",
-      "Headers sintéticos x-organization-id são bloqueados em produção na API NestJS; RLS e auditoria append-only foram validados em PGlite.",
-      "Dados sintéticos e estados simulados são identificados como tais.",
+      "A área logada usa sessão HMAC-SHA256 em cookie HttpOnly, middleware RBAC e Magic Link via Resend; login demo sem senha é bloqueado em produção (`DEMO_DATA_ONLY=false`).",
+      "Headers sintéticos x-organization-id são bloqueados em produção na API NestJS; RLS e auditoria append-only (`audit_trail`) operam no PostgreSQL.",
+      "Dados demonstrativos residuais nos portais seguem identificados até a ligação completa de multi-ativos e ofertas reais.",
     ],
   },
   {

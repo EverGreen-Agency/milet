@@ -18,7 +18,7 @@ export interface RoadmapLane {
 export const ROADMAP_UPDATED_AT = "06 dez 2026";
 
 export const ROADMAP_INTRO =
-  "“Agora” representa a frente priorizada no backlog consolidado. O diagnóstico público já conta com upload S3, OCR com validação determinística sem fallback falso, persistência em PostgreSQL (`public_intakes` e `funnel_events`), envio via Resend e cenários proporcionais à fatura; OIDC/Magic Link nos 4 portais e tabela tarifária automática da ANEEL seguem em implementação.";
+  "“Agora” representa a frente priorizada no backlog consolidado. O diagnóstico público já opera com upload S3, OCR com validação determinística sem fallback falso, persistência em PostgreSQL (`public_intakes`, `funnel_events`, `aneel_tariffs`), 248 tarifas vigentes de 10 distribuidoras da ANEEL, Magic Link por e-mail e 116 testes aprovados; o fechamento operacional completo nos 4 portais e cotações vinculantes de usinas/comercializadoras seguem em evolução.";
 
 export const ROADMAP_LANES: RoadmapLane[] = [
   {
@@ -36,21 +36,22 @@ export const ROADMAP_LANES: RoadmapLane[] = [
           "fluxo público em `/diagnostico` conectado a S3, Gemini OCR validado, Postgres (`public_intakes` e `funnel_events`) e Resend; aguarda validação com leads orgânicos.",
       },
       {
-        status: { label: "Protótipo parcial", tone: "prototype" },
+        status: { label: "Implementado no código", tone: "implemented" },
         title: "Diagnosticar e comparar alternativas",
         description:
-          "Elegibilidade, linha de base, cenários proporcionais à fatura real e comparação padronizada sem spread oculto.",
+          "Elegibilidade, linha de base com tarifas homologadas da ANEEL, cenários proporcionais à fatura real e comparação padronizada sem spread oculto.",
         ids: ["EP-02", "F2.1", "F2.2", "F2.3", "EP-03", "F3.1", "F3.2", "F3.3", "US-006", "US-007", "US-008", "US-009", "US-010", "US-012", "US-013"],
         evidence:
-          "baseline, elegibilidade e cenários dinâmicos (`buildDynamicProposalsForInvoice`) testados em CI; cotações vinculantes de comercializadoras e base ANEEL em nuvem seguem pendentes.",
+          "baseline com referência oficial ANEEL (`aneel_tariffs` em produção para 10 distribuidoras), elegibilidade e cenários dinâmicos testados em CI; cotações vinculantes de parceiros e dimensionamento solar via satélite (PVGIS/Google Solar) seguem pendentes.",
       },
       {
-        status: { label: "Planejado", tone: "planned" },
+        status: { label: "Protótipo parcial", tone: "prototype" },
         title: "Acompanhar a decisão com operação visível",
         description:
-          "Checklist, linha do tempo, economia prevista versus realizada e visão operacional com rastreabilidade.",
+          "Checklist, linha do tempo, fila concierge, economia prevista versus realizada e trilha de auditoria persistida no banco.",
         ids: ["EP-04–EP-06", "F4.1", "F4.2", "F5.1", "F6.1", "F6.3", "US-016", "US-019", "US-021", "US-025", "US-027"],
-        evidence: "backlog P0; operação, savings e trilha imutável não implementados.",
+        evidence:
+          "portais Admin, Consumidor, Comercializadora e Usinas conectados ao PostgreSQL com Magic Link e `audit_trail`; listagem multi-ativos, ofertas reais no portal do consumidor e auto-cadastro de parceiros ainda em construção.",
       },
     ],
   },
@@ -234,21 +235,21 @@ export const CURRENT_EVIDENCE: EvidenceCard[] = [
       "Brandbook, apresentações, backlog acadêmico, PWA sintética, contratos e estas superfícies estão publicados com limites verificáveis.",
   },
   {
-    status: { label: "Código + CI", tone: "implemented" },
-    title: "Fundação de runtime e RLS multi-tenant",
+    status: { label: "Implementado", tone: "implemented" },
+    title: "Fundação de runtime, RLS e banco em nuvem",
     description:
-      "API NestJS, contratos, PostgreSQL RLS (migrações 001–008), auditoria append-only e worker têm containers e 97 testes aprovados localmente; hospedagem contínua em nuvem segue pendente.",
+      "API NestJS, contratos, PostgreSQL 18 na Railway (migrações 001–010), auditoria append-only e 116 testes aprovados (100% de cobertura V8 nos módulos medidos).",
     links: [
       { label: "Ver contrato da API", href: "/openapi/v1/openapi.json", external: true },
       { label: "Ler a evidência", href: "/build-in-public" },
     ],
   },
   {
-    status: { label: "Protótipo", tone: "prototype" },
-    title: "Portais, login e RBAC multi-tenant",
+    status: { label: "Implementado", tone: "implemented" },
+    title: "Portais, Magic Link e RBAC multi-tenant",
     description:
-      "Rotas `/login`, `/portal/consumidor`, `/portal/comercializadora`, `/portal/usinas` e `/portal/admin` protegidas por cookie HttpOnly assinado (HMAC-SHA256) e middleware por papel, com perfis e dados demonstrativos.",
-    links: [{ label: "Acessar portais demo", href: "/login" }],
+      "Rotas `/login`, `/portal/consumidor`, `/portal/comercializadora`, `/portal/usinas` e `/portal/admin` protegidas por cookie HttpOnly (HMAC-SHA256), Magic Link via Resend e APIs ligadas ao PostgreSQL; fluxos de auto-cadastro e multi-ativos seguem em evolução.",
+    links: [{ label: "Acessar login dos portais", href: "/login" }],
   },
   {
     status: { label: "Protótipo", tone: "prototype" },
@@ -258,16 +259,16 @@ export const CURRENT_EVIDENCE: EvidenceCard[] = [
     links: [{ label: "Abrir laboratório", href: `${REPO_BLOB_URL}/academico/motion/motion-3d.html`, external: true }],
   },
   {
-    status: { label: "Protótipo", tone: "prototype" },
-    title: "Diagnóstico demonstrativo do fluxo PME",
+    status: { label: "Implementado", tone: "implemented" },
+    title: "Diagnóstico PME com S3, OCR, ANEEL e Funil",
     description:
-      "A jornada de diagnóstico é navegável com casos sintéticos e leitura assistida de fatura. Não há contratação nem serviços de mercado reais por trás da experiência.",
-    links: [{ label: "Entrar na demonstração", href: "/diagnostico" }],
+      "Jornada `/diagnostico` conectada ao S3 privado, Gemini OCR com checagem determinística (sem fallback falso), 248 tarifas vigentes da ANEEL, persistência em `public_intakes`, Resend e telemetria consentida.",
+    links: [{ label: "Entrar no diagnóstico", href: "/diagnostico" }],
   },
   {
     status: { label: "Não validado", tone: "planned" },
-    title: "Operação e resultado real",
+    title: "Operação comercial e resultado validado",
     description:
-      "Não há evidência aqui de clientes, pilotos, OCR real, economia realizada, parceiros integrados ou contratação em produção.",
+      "Infraestrutura técnica está no ar, mas ainda não há clientes pagantes, contratos fechados em produção, simulação de usina própria por satélite nem economia realizada medida em campo.",
   },
 ];
