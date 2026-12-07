@@ -26,6 +26,33 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "entry-010",
+    number: "010",
+    area: "Grupo B, Parceiros B2B, Portais Sem Mocks & Satélite PVGIS",
+    railLabel: "Grupo B, Parceiros & PVGIS",
+    date: "2026-12-06",
+    dateLabel: "6 de dezembro de 2026",
+    dateShort: "06 DEZ",
+    status: { label: "Implementado no código", tone: "implemented" },
+    title: "Abertura para Grupo B, onboarding público em /parceiros, satélite solar PVGIS e remoção dos mocks nos 4 portais.",
+    problem:
+      "O funil público focava apenas Grupo A, não havia porta de entrada para comercializadoras e usinas se cadastrarem sozinhas, a estimativa de usina própria não consultava irradiância por satélite, e os portais ainda mantinham estados de demonstração residuais em algumas telas.",
+    deliveries: [
+      "Abertura explícita para **Grupo A (Mercado Livre / ACL)** e **Grupo B (Baixa Tensão · Geração Compartilhada e Solar Própria)** na página inicial e em `/diagnostico?perfil=grupo-b`, com faturas de exemplo A4 e B1.",
+      "Auto-cadastro público de **Comercializadoras Varejistas e Usinas GD** em `/parceiros` (`POST /api/partners`), gravando em `portal_users` com status `Pendente KYC`, criando ativos em `generation_assets` e notificando o backoffice via Resend.",
+      "Eliminação dos mocks residuais nos 4 portais conectados ao PostgreSQL (`/api/portal/data` e `/api/portal/actions`): propostas reais de `energy_proposals` e seleção persistida no Consumidor, `baselineTotalBrl` real e histórico enviado na Comercializadora, lista multi-ativos e histórico de alocações em Usinas, e troca de papel RBAC + homologação de ativos no Admin.",
+      "Dimensionamento gratuito de usina solar própria via **BrasilAPI CEP / Nominatim OSM + Satélite PVGIS (Comissão Europeia)** em `src/lib/solar-sizing.ts` e `GET /api/solar`, exibindo `kWp`, geração mensal esperada, produtividade (`kWh/kWp/dia`), área estimada e CAPEX referencial na Etapa 4 do diagnóstico."
+    ],
+    evidence:
+      "74 testes Next/Vitest aprovados com 100% de cobertura V8 em 20 módulos de `src/` (`vitest run --coverage`), integrados à suíte completa de CI (`check`, `typecheck`, `test` e `next build`).",
+    limit:
+      "Assinatura digital de contratos e protocolo assistido junto às distribuidoras continuam dependentes de etapa concierge e de parceiros homologados em operação.",
+    links: [
+      { label: "Cadastrar como parceiro", href: "/parceiros" },
+      { label: "Simular Grupo A ou B", href: "/diagnostico" }
+    ]
+  },
+  {
     id: "entry-009",
     number: "009",
     area: "ANEEL Dados Abertos, Magic Link & Portais Reais",
@@ -318,16 +345,16 @@ export const VERSION_LIMITS: ReadonlyArray<{ title: string; items: string[] }> =
   {
     title: "Produto e dados",
     items: [
-      "O fluxo PME aceita faturas de até 3 MB via upload S3 privado e 3 amostras B2B sintéticas explícitas; sem fallback silencioso falso em caso de erro de OCR.",
-      "Diagnósticos reais, telemetria de funil e 248 tarifas vigentes de 10 distribuidoras da ANEEL já operam em PostgreSQL na Railway.",
-      "Os cálculos são determinísticos sobre premissas explícitas e tarifas homologadas, mas ainda não substituem proposta comercial vinculante de comercializadora.",
+      "O fluxo público atende Grupo A e Grupo B com upload S3 privado (até 3 MB), OCR validado sem fallback falso e dimensionamento solar por satélite PVGIS (BrasilAPI/Nominatim).",
+      "Diagnósticos reais, telemetria de funil, parceiros em verificação KYC e 248 tarifas vigentes de 10 distribuidoras da ANEEL já operam em PostgreSQL na Railway.",
+      "Os cálculos são determinísticos sobre tarifas homologadas e dados de satélite, mas ainda não substituem proposta comercial vinculante de comercializadora.",
     ],
   },
   {
     title: "Mercado e operação",
     items: [
       "Não há clientes pagantes, pilotos contratados ou tração recorrente declarados.",
-      "Auto-cadastro público de comercializadoras/usinas e dimensionamento solar local por satélite (PVGIS/Google Solar) ainda estão pendentes.",
+      "Comercializadoras e usinas já podem se cadastrar em /parceiros para passar por KYC e homologação no portal Admin.",
       "Não há contratação, assinatura, pagamento ou troca automática na distribuidora sem etapa humana/concierge.",
     ],
   },
@@ -336,7 +363,7 @@ export const VERSION_LIMITS: ReadonlyArray<{ title: string; items: string[] }> =
     items: [
       "A área logada usa sessão HMAC-SHA256 em cookie HttpOnly, middleware RBAC e Magic Link via Resend; login demo sem senha é bloqueado em produção (`DEMO_DATA_ONLY=false`).",
       "Headers sintéticos x-organization-id são bloqueados em produção na API NestJS; RLS e auditoria append-only (`audit_trail`) operam no PostgreSQL.",
-      "Dados demonstrativos residuais nos portais seguem identificados até a ligação completa de multi-ativos e ofertas reais.",
+      "Os 4 portais carregam e persistem diretamente no PostgreSQL quando `DATABASE_URL` está configurada, exibindo estado vazio honesto enquanto não há registros.",
     ],
   },
   {

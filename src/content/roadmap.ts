@@ -18,7 +18,7 @@ export interface RoadmapLane {
 export const ROADMAP_UPDATED_AT = "06 dez 2026";
 
 export const ROADMAP_INTRO =
-  "“Agora” representa a frente priorizada no backlog consolidado. O diagnóstico público já opera com upload S3, OCR com validação determinística sem fallback falso, persistência em PostgreSQL (`public_intakes`, `funnel_events`, `aneel_tariffs`), 248 tarifas vigentes de 10 distribuidoras da ANEEL, Magic Link por e-mail e 116 testes aprovados; o fechamento operacional completo nos 4 portais e cotações vinculantes de usinas/comercializadoras seguem em evolução.";
+  "“Agora” representa a frente priorizada no backlog consolidado. O diagnóstico público já atende Grupo A e Grupo B com upload S3, OCR validado sem fallback falso, persistência em PostgreSQL (`public_intakes`, `funnel_events`, `aneel_tariffs`), 248 tarifas vigentes da ANEEL, dimensionamento solar próprio via satélite PVGIS, onboarding de parceiros em `/parceiros`, Magic Link e os 4 portais conectados ao banco com 100% de cobertura V8 nos módulos testados; cotações vinculantes em operação com clientes pagantes seguem como próximo marco.";
 
 export const ROADMAP_LANES: RoadmapLane[] = [
   {
@@ -42,16 +42,16 @@ export const ROADMAP_LANES: RoadmapLane[] = [
           "Elegibilidade, linha de base com tarifas homologadas da ANEEL, cenários proporcionais à fatura real e comparação padronizada sem spread oculto.",
         ids: ["EP-02", "F2.1", "F2.2", "F2.3", "EP-03", "F3.1", "F3.2", "F3.3", "US-006", "US-007", "US-008", "US-009", "US-010", "US-012", "US-013"],
         evidence:
-          "baseline com referência oficial ANEEL (`aneel_tariffs` em produção para 10 distribuidoras), elegibilidade e cenários dinâmicos testados em CI; cotações vinculantes de parceiros e dimensionamento solar via satélite (PVGIS/Google Solar) seguem pendentes.",
+          "baseline com referência oficial ANEEL (`aneel_tariffs` para 10 distribuidoras), elegibilidade Grupo A/B e dimensionamento de usina própria via satélite PVGIS (`GET /api/solar`) ativos e testados em CI.",
       },
       {
-        status: { label: "Protótipo parcial", tone: "prototype" },
+        status: { label: "Implementado no código", tone: "implemented" },
         title: "Acompanhar a decisão com operação visível",
         description:
           "Checklist, linha do tempo, fila concierge, economia prevista versus realizada e trilha de auditoria persistida no banco.",
         ids: ["EP-04–EP-06", "F4.1", "F4.2", "F5.1", "F6.1", "F6.3", "US-016", "US-019", "US-021", "US-025", "US-027"],
         evidence:
-          "portais Admin, Consumidor, Comercializadora e Usinas conectados ao PostgreSQL com Magic Link e `audit_trail`; listagem multi-ativos, ofertas reais no portal do consumidor e auto-cadastro de parceiros ainda em construção.",
+          "portais Admin, Consumidor, Comercializadora e Usinas conectados ao PostgreSQL sem mocks residuais, onboarding `/parceiros` em verificação KYC, homologação de ativos e `audit_trail` imutável.",
       },
     ],
   },
@@ -238,7 +238,7 @@ export const CURRENT_EVIDENCE: EvidenceCard[] = [
     status: { label: "Implementado", tone: "implemented" },
     title: "Fundação de runtime, RLS e banco em nuvem",
     description:
-      "API NestJS, contratos, PostgreSQL 18 na Railway (migrações 001–010), auditoria append-only e 116 testes aprovados (100% de cobertura V8 nos módulos medidos).",
+      "API NestJS, contratos, PostgreSQL 18 na Railway (migrações 001–010), auditoria append-only e suíte completa de testes (100% de cobertura V8 em 20 módulos de `src/`).",
     links: [
       { label: "Ver contrato da API", href: "/openapi/v1/openapi.json", external: true },
       { label: "Ler a evidência", href: "/build-in-public" },
@@ -246,9 +246,9 @@ export const CURRENT_EVIDENCE: EvidenceCard[] = [
   },
   {
     status: { label: "Implementado", tone: "implemented" },
-    title: "Portais, Magic Link e RBAC multi-tenant",
+    title: "Portais, Magic Link, Parceiros e RBAC multi-tenant",
     description:
-      "Rotas `/login`, `/portal/consumidor`, `/portal/comercializadora`, `/portal/usinas` e `/portal/admin` protegidas por cookie HttpOnly (HMAC-SHA256), Magic Link via Resend e APIs ligadas ao PostgreSQL; fluxos de auto-cadastro e multi-ativos seguem em evolução.",
+      "Rotas `/parceiros`, `/login`, `/portal/consumidor`, `/portal/comercializadora`, `/portal/usinas` e `/portal/admin` protegidas por cookie HttpOnly (HMAC-SHA256), Magic Link via Resend e CRUD completo no PostgreSQL.",
     links: [{ label: "Acessar login dos portais", href: "/login" }],
   },
   {
@@ -260,15 +260,15 @@ export const CURRENT_EVIDENCE: EvidenceCard[] = [
   },
   {
     status: { label: "Implementado", tone: "implemented" },
-    title: "Diagnóstico PME com S3, OCR, ANEEL e Funil",
+    title: "Diagnóstico Grupo A/B com S3, OCR, ANEEL, PVGIS e Funil",
     description:
-      "Jornada `/diagnostico` conectada ao S3 privado, Gemini OCR com checagem determinística (sem fallback falso), 248 tarifas vigentes da ANEEL, persistência em `public_intakes`, Resend e telemetria consentida.",
+      "Jornada `/diagnostico` conectada ao S3 privado, Gemini OCR com checagem determinística (sem fallback falso), 248 tarifas vigentes da ANEEL, dimensionamento solar via satélite PVGIS, persistência em `public_intakes`, Resend e telemetria consentida.",
     links: [{ label: "Entrar no diagnóstico", href: "/diagnostico" }],
   },
   {
     status: { label: "Não validado", tone: "planned" },
     title: "Operação comercial e resultado validado",
     description:
-      "Infraestrutura técnica está no ar, mas ainda não há clientes pagantes, contratos fechados em produção, simulação de usina própria por satélite nem economia realizada medida em campo.",
+      "Infraestrutura técnica completa está no ar, mas ainda não há clientes pagantes, contratos fechados em produção nem economia realizada medida em campo.",
   },
 ];

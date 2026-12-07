@@ -38,20 +38,31 @@ Este documento lista as tarefas ordenadas em **fatias verticais (tracer bullets)
 - [x] **4.1 Portal do Consumidor (`/portal/consumidor`)**
   - [x] 4.1.1 Criar página de resumo de faturas e status de migração.
   - [x] 4.1.2 Conectar visualizador de economia e histórico com o `@milet/domain`.
-  - [x] 4.1.3 Adicionar fluxo de aceite e seleção de proposta.
-  - [x] 4.1.4 Conectar leitura/escrita real ao PostgreSQL (`public_intakes` e `audit_trail`).
+  - [x] 4.1.3 Adicionar fluxo de aceite e seleção de proposta persistida (`select_proposal`).
+  - [x] 4.1.4 Conectar leitura/escrita real ao PostgreSQL (`public_intakes`, `energy_proposals`, `generation_assets` e `audit_trail`).
 
 - [x] **4.2 Portal da Comercializadora (`/portal/comercializadora`)**
-  - [x] 4.2.1 Criar mesa de leads qualificados com mascaramento LGPD.
+  - [x] 4.2.1 Criar mesa de leads qualificados com mascaramento LGPD e `baselineTotalBrl` real.
   - [x] 4.2.2 Implementar formulário de envio de proposta de energia com pricing dinâmico.
-  - [x] 4.2.3 Persistir propostas em `energy_proposals` e registrar em `audit_trail`.
+  - [x] 4.2.3 Persistir propostas em `energy_proposals`, listar histórico enviado e registrar em `audit_trail`.
 
 - [x] **4.3 Portal da Usina / Gerador (`/portal/usinas`)**
   - [x] 4.3.1 Criar formulário de cadastro de ativos de geração com validação `@milet/contracts`.
-  - [x] 4.3.2 Implementar monitor de alocação de capacidade e gestão de cotistas de GD.
+  - [x] 4.3.2 Implementar monitor multi-ativos de alocação de capacidade e histórico de cotas em `audit_trail`.
   - [x] 4.3.3 Persistir ativos e alocações em `generation_assets`.
 
 - [x] **4.4 Console Backoffice Milet (`/portal/admin`)**
   - [x] 4.4.1 Painel consolidado com métricas, esteira concierge e telemetria de funil (`funnel_events`).
   - [x] 4.4.2 Visualizador da trilha de auditoria com hashes SHA-256.
-  - [x] 4.4.3 Ler `public_intakes`, `portal_users`, `funnel_events` e gravar `audit_trail` imutável direto do PostgreSQL.
+  - [x] 4.4.3 Ler `public_intakes`, `portal_users`, `generation_assets`, `funnel_events` e persistir `update_user_role` e `homologate_asset` em PostgreSQL + `audit_trail`.
+
+---
+
+## Bloco 5: Abertura Pública Grupo B, Parceiros & Satélite Solar (Concluído)
+
+- [x] **5.1 Fluxo Público Grupo A + Grupo B**
+  - [x] 5.1.1 Habilitar seleção e exemplo comparativo Grupo A e Grupo B em `/` (`landing-hero.tsx`) e `/diagnostico` (`step-lead-triage.tsx`, `?perfil=grupo-b`).
+- [x] **5.2 Auto-cadastro de Parceiros (`/parceiros` + `POST /api/partners`)**
+  - [x] 5.2.1 Permitir cadastro de Comercializadoras e Usinas GD com status `Pendente KYC`, notificação Resend e homologação em `/portal/admin`.
+- [x] **5.3 Dimensionamento Solar por Satélite (`src/lib/solar-sizing.ts` + `GET /api/solar`)**
+  - [x] 5.3.1 Integrar geocodificação gratuita (BrasilAPI CEP / Nominatim OSM) e irradiância real via PVGIS (Comissão Europeia) na Etapa 4 do diagnóstico.
