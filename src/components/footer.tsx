@@ -31,6 +31,16 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/parceiros" className="hover:text-[var(--color-milet-amber)] transition-colors">
+                  Portal de Parceiros (KYC)
+                </Link>
+              </li>
+              <li>
+                <Link href="/parceiros" className="hover:text-[var(--color-milet-amber)] transition-colors">
+                  Credenciamento de Parceiros
+                </Link>
+              </li>
+              <li>
                 <Link href="/build-in-public" className="hover:text-[var(--color-milet-amber)] transition-colors">
                   Build in Public
                 </Link>

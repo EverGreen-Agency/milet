@@ -3,6 +3,7 @@ import {
   dispatchIntakeEmails,
   escapeHtml,
   loadResendConfig,
+  sendPartnerApplicationEmail,
   sendPortalMagicLinkEmail,
   type IntakeNotificationPayload
 } from "./resend-mailer";
@@ -136,6 +137,73 @@ describe("resend-mailer", () => {
       await sendPortalMagicLinkEmail(
         { email: "a@b.com", displayName: "Ana", loginUrl: "https://milet.vercel.app/login?token=1" },
         { RESEND_API_KEY: "re_123", RESEND_FROM: "contato@milet.com.br" },
+        errFetch as unknown as typeof fetch
+      )
+    ).toBe(false);
+  });
+
+  it("sends partner application emails cleanly", async () => {
+    expect(
+      await sendPartnerApplicationEmail(
+        {
+          protocolId: "PAR-1",
+          role: "USINA",
+          companyName: "Solar Co",
+          contactName: "Ana",
+          email: "ana@solar.com"
+        },
+        null
+      )
+    ).toBe(false);
+
+    const cfg = loadResendConfig({
+      RESEND_API_KEY: "re_test_123",
+      RESEND_FROM: "Milet <contato@milet.com.br>",
+      INTAKE_NOTIFICATION_TO: "time@milet.com.br"
+    });
+    const okFetch = vi.fn().mockResolvedValue({ ok: true });
+    expect(
+      await sendPartnerApplicationEmail(
+        {
+          protocolId: "PAR-2",
+          role: "USINA",
+          companyName: "Solar Co",
+          contactName: "Ana",
+          email: "ana@solar.com",
+          phone: "(31) 99999-0000",
+          documentNumber: "12.345.678/0001-90",
+          distributor: "Cemig"
+        },
+        cfg,
+        okFetch as unknown as typeof fetch
+      )
+    ).toBe(true);
+
+    expect(
+      await sendPartnerApplicationEmail(
+        {
+          protocolId: "PAR-3",
+          role: "COMERCIALIZADORA",
+          companyName: "Alvorada",
+          contactName: "Beto",
+          email: ""
+        },
+        cfg,
+        okFetch as unknown as typeof fetch
+      )
+    ).toBe(true);
+
+    const errFetch = vi.fn().mockRejectedValue(new Error("down"));
+    expect(
+      await sendPartnerApplicationEmail(
+        {
+          protocolId: "PAR-4",
+          role: "COMERCIALIZADORA",
+          companyName: "Alvorada",
+          contactName: "Beto",
+          email: "beto@alvorada.com"
+        },
+        cfg,
         errFetch as unknown as typeof fetch
       )
     ).toBe(false);

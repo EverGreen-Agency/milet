@@ -216,3 +216,45 @@ export async function sendPortalMagicLinkEmail(
     return false;
   }
 }
+
+export async function sendPartnerApplicationEmail(
+  params: {
+    protocolId: string;
+    role: "COMERCIALIZADORA" | "USINA";
+    companyName: string;
+    contactName: string;
+    email: string;
+    phone?: string;
+    documentNumber?: string;
+    distributor?: string;
+  },
+  config: ResendConfig | null = loadResendConfig(),
+  httpFetch: typeof fetch = fetch
+): Promise<boolean> {
+  if (!config) {
+    return false;
+  }
+  try {
+    return await sendResendEmail(
+      config,
+      {
+        idempotencyKey: `milet-partner/${params.protocolId}`,
+        to: [config.notificationTo],
+        replyTo: params.email || config.replyTo,
+        subject: `[Milet Parceiros] Nova solicitação ${params.role}: ${params.companyName}`,
+        html: `
+          <h2>Novo Cadastro de Parceiro (${escapeHtml(params.protocolId)})</h2>
+          <p><strong>Perfil:</strong> ${escapeHtml(params.role)}</p>
+          <p><strong>Empresa:</strong> ${escapeHtml(params.companyName)}</p>
+          <p><strong>CNPJ:</strong> ${escapeHtml(params.documentNumber || "Não informado")}</p>
+          <p><strong>Contato:</strong> ${escapeHtml(params.contactName)} (${escapeHtml(params.email)}${params.phone ? ` · ${escapeHtml(params.phone)}` : ""})</p>
+          <p><strong>Distribuidora foco:</strong> ${escapeHtml(params.distributor || "Não informada")}</p>
+          <p>Revise e aprove o KYC em <code>/portal/admin</code>.</p>
+        `
+      },
+      httpFetch
+    );
+  } catch {
+    return false;
+  }
+}

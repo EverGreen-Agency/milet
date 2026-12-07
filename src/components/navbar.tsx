@@ -61,6 +61,16 @@ export function Navbar() {
             Build in Public
           </Link>
           <Link
+            href="/parceiros"
+            className={`transition-colors ${
+              pathname === "/parceiros"
+                ? "text-[var(--color-milet-amber-dark)] dark:text-[var(--color-milet-amber-light)] font-semibold"
+                : "hover:text-[var(--color-milet-amber)]"
+            }`}
+          >
+            Parceiros
+          </Link>
+          <Link
             href="/login"
             className={`transition-colors ${
               isPortals
@@ -69,6 +79,16 @@ export function Navbar() {
             }`}
           >
             Portais
+          </Link>
+          <Link
+            href="/parceiros"
+            className={`transition-colors ${
+              pathname === "/parceiros"
+                ? "text-[var(--color-milet-amber-dark)] dark:text-[var(--color-milet-amber-light)] font-semibold"
+                : "hover:text-[var(--color-milet-amber)]"
+            }`}
+          >
+            Parceiros
           </Link>
           <a href="/brandbook.html" className="hover:text-[var(--color-milet-amber)] transition-colors">
             Brandbook

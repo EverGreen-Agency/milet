@@ -20,7 +20,8 @@ export default defineConfig({
         "src/lib/portal-auth.ts",
         "src/lib/postgres.ts",
         "src/lib/resend-mailer.ts",
-        "src/lib/s3-storage.ts"
+        "src/lib/s3-storage.ts",
+        "src/lib/solar-sizing.ts"
       ],
       exclude: ["src/**/*.test.{ts,tsx}"],
       reporter: ["text", "json", "html"],

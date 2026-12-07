@@ -233,6 +233,20 @@ export function StepInvoiceReview({ invoice: initialInvoice, onBack, onComplete 
               placeholder="0 se não aplicável"
             />
           </div>
+
+          <div>
+            <label htmlFor="rev-postal" className="block text-xs font-semibold text-[var(--foreground)]/80 mb-1">
+              CEP da Unidade (Opcional · Satélite Solar)
+            </label>
+            <input
+              id="rev-postal"
+              type="text"
+              value={invoice.postalCode ?? ""}
+              onChange={(e) => handleFieldChange("postalCode", e.target.value.replace(/\D/g, "").slice(0, 8))}
+              className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-[var(--border)] bg-[var(--background)] focus:outline-none focus:border-[var(--color-milet-amber)] font-mono"
+              placeholder="Ex: 30140071"
+            />
+          </div>
         </div>
       </div>
 

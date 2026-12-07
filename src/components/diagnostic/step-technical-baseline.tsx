@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, ShieldCheck, CheckCircle, WarningCircle, Scales, Lightning, ChartPieSlice } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowRight, ShieldCheck, CheckCircle, WarningCircle, Scales, Lightning, ChartPieSlice, SunHorizon } from "@phosphor-icons/react";
 import { formatCurrencyBRL, evaluateEligibility, type EligibilityResult } from "@/domain/energy-engine";
 import type { InvoiceExtractedData } from "./step-invoice-upload";
+import type { SolarSystemSizing } from "@/lib/solar-sizing";
 
 interface AneelTariffView {
   modalidade: string;
@@ -16,16 +17,19 @@ interface AneelTariffView {
 
 interface StepTechnicalBaselineProps {
   invoice: InvoiceExtractedData;
+  leadCity?: string;
+  leadState?: string;
   onBack: () => void;
   onComplete: () => void;
 }
 
-export function StepTechnicalBaseline({ invoice, onBack, onComplete }: StepTechnicalBaselineProps) {
+export function StepTechnicalBaseline({ invoice, leadCity, leadState, onBack, onComplete }: StepTechnicalBaselineProps) {
   const total = invoice.total || 10920;
   const kwh = invoice.consumptionKwh || 12480;
   const eligibility: EligibilityResult[] = evaluateEligibility(invoice);
   const [aneelTariffs, setAneelTariffs] = useState<AneelTariffView[]>([]);
   const [aneelAgent, setAneelAgent] = useState<string | null>(null);
+  const [solarSizing, setSolarSizing] = useState<SolarSystemSizing | null>(null);
 
   useEffect(() => {
     if (!invoice.distributor) return;
@@ -43,6 +47,24 @@ export function StepTechnicalBaseline({ invoice, onBack, onComplete }: StepTechn
       })
       .catch(() => {});
   }, [invoice.distributor, invoice.voltageGroup]);
+
+  useEffect(() => {
+    if (!kwh || kwh <= 0) return;
+    const params = new URLSearchParams({ consumptionKwh: String(kwh) });
+    if (invoice.postalCode) params.set("postalCode", invoice.postalCode);
+    if (leadCity) params.set("city", leadCity);
+    if (leadState) params.set("state", leadState);
+    if (invoice.distributor) params.set("distributor", invoice.distributor);
+
+    fetch(`/api/solar?${params.toString()}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.recommendedKwp) {
+          setSolarSizing(data as SolarSystemSizing);
+        }
+      })
+      .catch(() => {});
+  }, [kwh, invoice.postalCode, leadCity, leadState, invoice.distributor]);
 
   // Decomposição calculada proporcional de custos regulatórios do setor elétrico brasileiro.
   // Bandeira verde não tem acréscimo: a parcela de bandeiras volta para a energia.
@@ -124,6 +146,56 @@ export function StepTechnicalBaseline({ invoice, onBack, onComplete }: StepTechn
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      ) : null}
+
+      {solarSizing ? (
+        <div className="p-5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+              <SunHorizon weight="fill" className="w-4 h-4" />
+              <span>
+                Dimensionamento de Usina Solar Própria ({solarSizing.geocode.city || "Brasil"}/{solarSizing.geocode.state || "BR"})
+              </span>
+            </div>
+            <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]/70">
+              {solarSizing.irradiance.source === "pvgis_satellite"
+                ? "Satélite PVGIS (Comissão Europeia)"
+                : "Irradiância regional de referência"}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div className="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+              <div className="text-[var(--foreground)]/60">Potência Sugerida</div>
+              <div className="font-mono font-bold text-base text-[var(--foreground)]">
+                {solarSizing.recommendedKwp.toLocaleString("pt-BR")} kWp
+              </div>
+              <div className="text-[11px] text-[var(--foreground)]/60">Inclinação ótima {solarSizing.irradiance.optimalTiltDeg}°</div>
+            </div>
+            <div className="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+              <div className="text-[var(--foreground)]/60">Geração Estimada</div>
+              <div className="font-mono font-bold text-base text-emerald-600">
+                {solarSizing.estimatedMonthlyGenKwh.toLocaleString("pt-BR")} kWh/mês
+              </div>
+              <div className="text-[11px] text-[var(--foreground)]/60">
+                {solarSizing.irradiance.dailyYieldKwhPerKwp.toFixed(2).replace(".", ",")} kWh/kWp/dia
+              </div>
+            </div>
+            <div className="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+              <div className="text-[var(--foreground)]/60">Área de Telhado / Solo</div>
+              <div className="font-mono font-bold text-base text-[var(--foreground)]">
+                {solarSizing.estimatedRoofAreaM2.toLocaleString("pt-BR")} m²
+              </div>
+              <div className="text-[11px] text-[var(--foreground)]/60">Lat {solarSizing.geocode.lat.toFixed(2)} · Lon {solarSizing.geocode.lon.toFixed(2)}</div>
+            </div>
+            <div className="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+              <div className="text-[var(--foreground)]/60">CAPEX Referencial</div>
+              <div className="font-mono font-bold text-base text-[var(--foreground)]">
+                {formatCurrencyBRL(solarSizing.estimatedCapexBrl)}
+              </div>
+              <div className="text-[11px] text-[var(--foreground)]/60">Estimativa turnkey para cotação</div>
+            </div>
           </div>
         </div>
       ) : null}

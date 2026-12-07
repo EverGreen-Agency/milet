@@ -7,6 +7,7 @@ export interface InvoiceInput {
   voltageGroup?: string;
   tariffFlag?: string;
   tariffModality?: string;
+  postalCode?: string;
 }
 
 export interface BaselineComponents {
