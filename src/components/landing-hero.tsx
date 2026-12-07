@@ -6,12 +6,14 @@ import { motion, AnimatePresence } from "motion/react";
 import {
   Lightning,
   Buildings,
+  HouseLine,
   ShieldCheck,
   CheckCircle,
   ArrowRight,
   FileArrowUp,
   Receipt,
-  Sparkle
+  Sparkle,
+  SolarPanel
 } from "@phosphor-icons/react";
 import {
   calculateBaseline,
@@ -34,13 +36,13 @@ interface ProfileData {
   proposal: ProposalInput;
 }
 
-const PROFILES: Record<string, ProfileData> = {
+const PROFILES: Record<"pme" | "grupoB", ProfileData> = {
   pme: {
     id: "pme",
     label: "Empresa / PME",
     badge: "Média Tensão (Grupo A)",
     icon: Buildings,
-    description: "Comércios, padarias, clínicas, indústrias e galpões com demanda contratada.",
+    description: "Padarias, clínicas, indústrias e comércios com demanda contratada (A4/A3a).",
     invoice: {
       consumptionKwh: 12480,
       total: 10920,
@@ -67,15 +69,46 @@ const PROFILES: Record<string, ProfileData> = {
       },
       remuneration: "Serviço Milet: R$ 190/mês, igual em todas as propostas e já incluído no total."
     }
+  },
+  grupoB: {
+    id: "grupoB",
+    label: "Grupo B · Baixa Tensão",
+    badge: "Baixa Tensão (B1/B3)",
+    icon: HouseLine,
+    description: "Comércios locais, condomínios e residências via GD Compartilhada ou Solar Própria.",
+    invoice: {
+      consumptionKwh: 1450,
+      total: 1580,
+      period: "2026-08",
+      distributor: "Light",
+      voltageGroup: "B1",
+      contractedDemandKw: 0
+    },
+    proposal: {
+      id: "PROP-GB-01",
+      supplier: "Consórcio Solar Verde GD",
+      route: "Geração compartilhada",
+      termMonths: 12,
+      renewable: "Solar GD (100%)",
+      adjustment: "Acompanha tarifa da distribuidora",
+      risk: "Baixo",
+      missing: [],
+      costs: {
+        residualBill: 280,
+        supplier: 980,
+        miletService: 49,
+        taxes: 90,
+        financing: 0
+      },
+      remuneration: "Serviço Milet: R$ 49/mês já embutido no comparativo líquido da fatura."
+    }
   }
 };
 
 export function LandingHero() {
-  // Nesta fase o Milet atende só PMEs do Grupo A; os outros perfis entram com a abertura da baixa tensão.
-  const activeProfile = PROFILES.pme!;
+  const [selectedProfileId, setSelectedProfileId] = useState<"pme" | "grupoB">("pme");
+  const activeProfile = PROFILES[selectedProfileId];
   const [variant, setVariant] = useState<PmeVariant>("A");
-  const [residentialInterestRegistered, setResidentialInterestRegistered] = useState(false);
-  const [supplierInterestRegistered, setSupplierInterestRegistered] = useState(false);
 
   useEffect(() => {
     const assigned = assignPmeVariant(getValidationSessionId());
@@ -136,64 +169,95 @@ export function LandingHero() {
         </div>
 
         <div className="mx-auto grid max-w-4xl grid-cols-1 gap-4 sm:grid-cols-2">
-          <section className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 text-left">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-milet-amber-dark)] dark:text-[var(--color-milet-amber-light)]">
-              Residencial · em breve
-            </p>
-            <h2 className="mt-2 font-serif text-xl font-bold text-[var(--foreground)]">Uma jornada residencial mais simples</h2>
-            <p className="mt-2 text-sm leading-relaxed text-[var(--foreground)]/70">
-              Estamos testando interesse antes de construir essa experiência. Ainda não coletamos faturas nem dados de contato aqui.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                trackValidationEvent("residential_coming_soon_clicked");
-                setResidentialInterestRegistered(true);
-              }}
-              className="mt-4 inline-flex rounded-xl border border-[var(--border-strong)] px-4 py-2 text-sm font-semibold text-[var(--foreground)] transition-colors hover:border-[var(--color-milet-amber)]"
-            >
-              Tenho interesse na jornada residencial
-            </button>
-            {residentialInterestRegistered ? <p className="mt-3 text-xs text-emerald-700 dark:text-emerald-400">Interesse registrado anonimamente para este experimento.</p> : null}
+          <section className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 text-left flex flex-col justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
+                <SolarPanel weight="fill" className="w-3.5 h-3.5" />
+                Grupo B · Baixa Tensão aberto
+              </p>
+              <h2 className="mt-2 font-serif text-xl font-bold text-[var(--foreground)]">Comércios locais, condomínios e residências</h2>
+              <p className="mt-2 text-sm leading-relaxed text-[var(--foreground)]/70">
+                Envie sua fatura do Grupo B (B1/B3) para comparar Geração Compartilhada (sem obra) e Usina Solar Própria dimensionada por satélite.
+              </p>
+            </div>
+            <div className="mt-4">
+              <Link
+                href="/diagnostico?perfil=grupo-b"
+                onClick={() => trackValidationEvent("pme_cta_clicked", variant, { targetGroup: "B" })}
+                className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--background)] px-4 py-2 text-sm font-semibold text-[var(--foreground)] transition-colors hover:border-[var(--color-milet-amber)]"
+              >
+                <span>Simular meu caso (Grupo B)</span>
+                <ArrowRight weight="bold" className="w-4 h-4" />
+              </Link>
+            </div>
           </section>
 
-          <section className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 text-left">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-milet-amber-dark)] dark:text-[var(--color-milet-amber-light)]">
-              Fornecedores · piloto B2B
-            </p>
-            <h2 className="mt-2 font-serif text-xl font-bold text-[var(--foreground)]">Carta de intenção não vinculante</h2>
-            <p className="mt-2 text-sm leading-relaxed text-[var(--foreground)]/70">
-              O piloto mede disposição para responder a RFQs qualificados. A carta não cria exclusividade, compra nem obrigação de contratação.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                trackValidationEvent("supplier_loi_requested");
-                setSupplierInterestRegistered(true);
-              }}
-              className="mt-4 inline-flex rounded-xl border border-[var(--border-strong)] px-4 py-2 text-sm font-semibold text-[var(--foreground)] transition-colors hover:border-[var(--color-milet-amber)]"
-            >
-              Solicitar conversa sobre LOI
-            </button>
-            {supplierInterestRegistered ? <p className="mt-3 text-xs text-emerald-700 dark:text-emerald-400">Interesse registrado anonimamente; a formalização é feita em conversa com a equipe.</p> : null}
+          <section className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 text-left flex flex-col justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-milet-amber-dark)] dark:text-[var(--color-milet-amber-light)]">
+                Parceiros · Comercializadoras & Usinas GD
+              </p>
+              <h2 className="mt-2 font-serif text-xl font-bold text-[var(--foreground)]">Receba leads qualificados com fatura auditada</h2>
+              <p className="mt-2 text-sm leading-relaxed text-[var(--foreground)]/70">
+                Cadastre sua comercializadora varejista ou usina de geração distribuída para responder a RFQs reais após verificação KYC.
+              </p>
+            </div>
+            <div className="mt-4">
+              <Link
+                href="/parceiros"
+                onClick={() => trackValidationEvent("supplier_loi_requested")}
+                className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--background)] px-4 py-2 text-sm font-semibold text-[var(--foreground)] transition-colors hover:border-[var(--color-milet-amber)]"
+              >
+                <span>Cadastrar como parceiro</span>
+                <ArrowRight weight="bold" className="w-4 h-4" />
+              </Link>
+            </div>
           </section>
         </div>
 
-        {/* Exemplo de diagnóstico (PME do Grupo A) */}
+        {/* Exemplo de diagnóstico (Grupo A e Grupo B) */}
         <div className="max-w-4xl mx-auto mt-12 bg-[var(--card)] rounded-2xl border border-[var(--border)] shadow-sm p-4 sm:p-6">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pb-4 border-b border-[var(--border)]">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-[var(--border)]">
             <div className="text-left w-full sm:w-auto">
               <span className="text-xs uppercase tracking-wider text-[var(--color-milet-amber-dark)] dark:text-[var(--color-milet-amber-light)] font-bold">
                 Exemplo de diagnóstico
               </span>
               <h3 className="font-serif font-bold text-lg text-[var(--foreground)]">
-                Padaria do Grupo A em Belo Horizonte
+                {selectedProfileId === "pme"
+                  ? "Padaria do Grupo A em Belo Horizonte"
+                  : "Condomínio / Comércio Grupo B no Rio de Janeiro"}
               </h3>
+              <p className="text-xs text-[var(--foreground)]/60 mt-0.5">{activeProfile.description}</p>
             </div>
-            <span className="text-[11px] font-mono px-2.5 py-1 rounded-full border border-[var(--border)] text-[var(--foreground)]/60">
-              Dados de demonstração
-            </span>
-
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-xl border border-[var(--border)] bg-[var(--background)] p-1">
+                <button
+                  type="button"
+                  onClick={() => setSelectedProfileId("pme")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    selectedProfileId === "pme"
+                      ? "bg-[var(--color-milet-amber)] text-white"
+                      : "text-[var(--foreground)]/70 hover:text-[var(--foreground)]"
+                  }`}
+                >
+                  Grupo A (PME)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedProfileId("grupoB")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    selectedProfileId === "grupoB"
+                      ? "bg-[var(--color-milet-amber)] text-white"
+                      : "text-[var(--foreground)]/70 hover:text-[var(--foreground)]"
+                  }`}
+                >
+                  Grupo B (GD)
+                </button>
+              </div>
+              <span className="text-[11px] font-mono px-2.5 py-1 rounded-full border border-[var(--border)] text-[var(--foreground)]/60">
+                Dados de demonstração
+              </span>
+            </div>
           </div>
 
           {/* Dynamic Comparison Card */}
@@ -291,7 +355,7 @@ export function LandingHero() {
                 </div>
 
                 <Link
-                  href="/diagnostico"
+                  href={selectedProfileId === "pme" ? "/diagnostico" : "/diagnostico?perfil=grupo-b"}
                   className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold text-white milet-amber-gradient shadow-xs hover:opacity-90 transition-all"
                 >
                   <span>Analisar Meu Caso Real</span>

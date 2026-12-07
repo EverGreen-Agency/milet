@@ -192,14 +192,25 @@ describe("Portal Real Data, Actions, Magic Link & ANEEL Tariffs Routes", () => {
     );
     expect((await adminNull.json()).data.intakes).toEqual([]);
 
-    // CONSUMIDOR (populated + null fallback)
+    // CONSUMIDOR (populated intakes + proposals, null proposals fallback, and null intakes fallback)
     querySpy
       .mockResolvedValueOnce({ rows: [{ id: "i1" }], rowCount: 1 } as never)
-      .mockResolvedValueOnce({ rows: [{ id: "a1" }], rowCount: 1 } as never);
+      .mockResolvedValueOnce({ rows: [{ id: "a1" }], rowCount: 1 } as never)
+      .mockResolvedValueOnce({ rows: [{ id: "prop-1", supplier_name: "Alvorada" }], rowCount: 1 } as never);
     const consRes = await portalDataGet(
       new Request("http://localhost/api/portal/data", { headers: { cookie: await makeCookie("CONSUMIDOR") } })
     );
     expect(consRes.status).toBe(200);
+    expect((await consRes.json()).data.proposals).toHaveLength(1);
+
+    querySpy
+      .mockResolvedValueOnce({ rows: [{ id: "i2" }], rowCount: 1 } as never)
+      .mockResolvedValueOnce({ rows: [], rowCount: 0 } as never)
+      .mockResolvedValueOnce(null);
+    const consNoProps = await portalDataGet(
+      new Request("http://localhost/api/portal/data", { headers: { cookie: await makeCookie("CONSUMIDOR") } })
+    );
+    expect((await consNoProps.json()).data.proposals).toEqual([]);
 
     querySpy.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
     const consNull = await portalDataGet(
@@ -283,13 +294,15 @@ describe("Portal Real Data, Actions, Magic Link & ANEEL Tariffs Routes", () => {
     expect((await comNull.json()).data.leads).toEqual([]);
 
     // USINA (null + rows)
-    querySpy.mockResolvedValueOnce(null);
+    querySpy.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
     const usinaNull = await portalDataGet(
       new Request("http://localhost/api/portal/data", { headers: { cookie: await makeCookie("USINA") } })
     );
     expect((await usinaNull.json()).data.assets).toEqual([]);
 
-    querySpy.mockResolvedValueOnce({ rows: [{ id: "a1" }], rowCount: 1 } as never);
+    querySpy
+      .mockResolvedValueOnce({ rows: [{ id: "a1" }], rowCount: 1 } as never)
+      .mockResolvedValueOnce({ rows: [{ id: "1", resource_id: "a1", payload: { amount: 5000 } }], rowCount: 1 } as never);
     const usinaRes = await portalDataGet(
       new Request("http://localhost/api/portal/data", { headers: { cookie: await makeCookie("USINA") } })
     );
@@ -428,6 +441,78 @@ describe("Portal Real Data, Actions, Magic Link & ANEEL Tariffs Routes", () => {
       ).status
     ).toBe(200);
 
+    expect(
+      (
+        await portalActionsPost(
+          new Request("http://localhost/api/portal/actions", {
+            method: "POST",
+            headers: { cookie: adminCookie, "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "update_user_role" })
+          })
+        )
+      ).status
+    ).toBe(400);
+
+    expect(
+      (
+        await portalActionsPost(
+          new Request("http://localhost/api/portal/actions", {
+            method: "POST",
+            headers: { cookie: adminCookie, "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "update_user_role", payload: { userId: "u1", role: "NOPE" } })
+          })
+        )
+      ).status
+    ).toBe(400);
+
+    expect(
+      (
+        await portalActionsPost(
+          new Request("http://localhost/api/portal/actions", {
+            method: "POST",
+            headers: { cookie: adminCookie, "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "update_user_role", payload: { userId: "u1", role: "USINA" } })
+          })
+        )
+      ).status
+    ).toBe(200);
+
+    expect(
+      (
+        await portalActionsPost(
+          new Request("http://localhost/api/portal/actions", {
+            method: "POST",
+            headers: { cookie: adminCookie, "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "homologate_asset" })
+          })
+        )
+      ).status
+    ).toBe(400);
+
+    expect(
+      (
+        await portalActionsPost(
+          new Request("http://localhost/api/portal/actions", {
+            method: "POST",
+            headers: { cookie: adminCookie, "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "homologate_asset", payload: { assetId: "a1", nextStatus: "INVALID" } })
+          })
+        )
+      ).status
+    ).toBe(400);
+
+    expect(
+      (
+        await portalActionsPost(
+          new Request("http://localhost/api/portal/actions", {
+            method: "POST",
+            headers: { cookie: adminCookie, "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "homologate_asset", payload: { assetId: "a1", nextStatus: "ACTIVE" } })
+          })
+        )
+      ).status
+    ).toBe(200);
+
     // Usina actions
     const usinaCookie = await makeCookie("USINA");
     expect(
@@ -524,7 +609,7 @@ describe("Portal Real Data, Actions, Magic Link & ANEEL Tariffs Routes", () => {
       ).status
     ).toBe(201);
 
-    // Consumidor action
+    // Consumidor actions
     const consCookie = await makeCookie("CONSUMIDOR");
     expect(
       (
@@ -533,6 +618,42 @@ describe("Portal Real Data, Actions, Magic Link & ANEEL Tariffs Routes", () => {
             method: "POST",
             headers: { cookie: consCookie, "Content-Type": "application/json" },
             body: JSON.stringify({ action: "toggle_consent", payload: { optInContact: false } })
+          })
+        )
+      ).status
+    ).toBe(200);
+
+    expect(
+      (
+        await portalActionsPost(
+          new Request("http://localhost/api/portal/actions", {
+            method: "POST",
+            headers: { cookie: consCookie, "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "select_proposal" })
+          })
+        )
+      ).status
+    ).toBe(400);
+
+    expect(
+      (
+        await portalActionsPost(
+          new Request("http://localhost/api/portal/actions", {
+            method: "POST",
+            headers: { cookie: consCookie, "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "select_proposal", payload: { proposalId: "prop-1", intakeId: "i1" } })
+          })
+        )
+      ).status
+    ).toBe(200);
+
+    expect(
+      (
+        await portalActionsPost(
+          new Request("http://localhost/api/portal/actions", {
+            method: "POST",
+            headers: { cookie: consCookie, "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "select_proposal", payload: { proposalId: "prop-2" } })
           })
         )
       ).status

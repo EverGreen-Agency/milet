@@ -446,8 +446,8 @@ export function StepInvoiceUpload({ initialInvoice, onBack, onComplete }: StepIn
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3">
-          {PRESET_CASES.filter((preset) => preset.id === "padaria").map((preset) => {
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {PRESET_CASES.filter((preset) => preset.id === "padaria" || preset.id === "residencial").map((preset) => {
             const isSelected = invoice.fileName === preset.data.fileName;
             return (
               <button

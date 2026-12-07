@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Buildings, ArrowRight, ShieldCheck } from "@phosphor-icons/react";
+import { useState, useEffect } from "react";
+import { Buildings, HouseLine, ArrowRight, ShieldCheck } from "@phosphor-icons/react";
 
 export interface LeadData {
   name: string;
@@ -45,6 +45,14 @@ export function StepLeadTriage({ initialLead, onComplete }: StepLeadTriageProps)
     optInContact: true
   });
   const [errors, setErrors] = useState<Partial<Record<keyof LeadData, string>>>({});
+
+  useEffect(() => {
+    setLead({
+      ...initialLead,
+      consentDataProcessing: true,
+      optInContact: true
+    });
+  }, [initialLead]);
 
   const validate = (): boolean => {
     const newErrors: Partial<Record<keyof LeadData, string>> = {};
@@ -99,26 +107,51 @@ export function StepLeadTriage({ initialLead, onComplete }: StepLeadTriageProps)
           Seu contexto e identificação
         </h2>
         <p className="text-sm text-[var(--foreground)]/70 max-w-2xl leading-relaxed">
-          Informe os dados da sua empresa para receber o diagnóstico tarifário. Concessionária, cidade e histórico de consumo serão lidos automaticamente da sua fatura no próximo passo.
+          Selecione se a unidade está no Grupo A (média/alta tensão) ou Grupo B (baixa tensão) e informe seus dados para receber o diagnóstico tarifário. Concessionária, cidade e consumo serão lidos da fatura no próximo passo.
         </p>
       </div>
 
-      {/* Perfil atendido nesta fase: só PMEs do Grupo A (média tensão). */}
-      <div className="p-4 rounded-xl border border-[var(--color-milet-amber)] bg-[var(--card)] shadow-xs flex items-start gap-3">
-        <div className="w-8 h-8 shrink-0 rounded-lg bg-[var(--color-milet-amber)]/10 text-[var(--color-milet-amber-dark)] dark:text-[var(--color-milet-amber-light)] flex items-center justify-center">
-          <Buildings weight="fill" className="w-5 h-5" />
-        </div>
-        <div>
-          <div className="font-bold text-sm text-[var(--foreground)]">Empresas do Grupo A (média tensão)</div>
-          <div className="text-xs text-[var(--foreground)]/60 mt-0.5 leading-relaxed">
-            Comércios, serviços e indústrias com demanda contratada, que já podem escolher de quem compram energia.
+      {/* Seleção explícita de Perfil Energético: Grupo A vs Grupo B */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <button
+          type="button"
+          onClick={() => setLead({ ...lead, profile: "company" })}
+          className={`p-4 rounded-xl border text-left transition-all flex items-start gap-3 cursor-pointer ${
+            lead.profile === "company"
+              ? "border-[var(--color-milet-amber)] bg-[var(--card)] ring-2 ring-[var(--color-milet-amber)]/30 shadow-xs"
+              : "border-[var(--border)] bg-[var(--card)]/60 hover:border-[var(--color-milet-amber)]/50"
+          }`}
+        >
+          <div className="w-9 h-9 shrink-0 rounded-lg bg-[var(--color-milet-amber)]/10 text-[var(--color-milet-amber-dark)] dark:text-[var(--color-milet-amber-light)] flex items-center justify-center">
+            <Buildings weight="fill" className="w-5 h-5" />
           </div>
-          <ul className="mt-3 space-y-1.5 text-xs text-[var(--foreground)]/75 leading-relaxed list-disc pl-4 marker:text-[var(--color-milet-amber)]">
-            <li>Na sua conta aparece <strong>demanda contratada</strong> e o subgrupo <strong>A4</strong> ou <strong>A3a</strong> (tensão a partir de 2,3 kV).</li>
-            <li>Em geral, compensa para contas a partir de cerca de <strong>R$ 10 mil por mês</strong>.</li>
-            <li>Não sabe? Siga em frente: a leitura da fatura confere isso para você.</li>
-          </ul>
-        </div>
+          <div>
+            <div className="font-bold text-sm text-[var(--foreground)]">Grupo A · Média / Alta Tensão</div>
+            <div className="text-xs text-[var(--foreground)]/65 mt-0.5 leading-relaxed">
+              Empresas, indústrias e grandes comércios com demanda contratada (A4, A3a). Avalia Mercado Livre, Solar e GD.
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setLead({ ...lead, profile: "home" })}
+          className={`p-4 rounded-xl border text-left transition-all flex items-start gap-3 cursor-pointer ${
+            lead.profile === "home"
+              ? "border-[var(--color-milet-amber)] bg-[var(--card)] ring-2 ring-[var(--color-milet-amber)]/30 shadow-xs"
+              : "border-[var(--border)] bg-[var(--card)]/60 hover:border-[var(--color-milet-amber)]/50"
+          }`}
+        >
+          <div className="w-9 h-9 shrink-0 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
+            <HouseLine weight="fill" className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="font-bold text-sm text-[var(--foreground)]">Grupo B · Baixa Tensão (GD)</div>
+            <div className="text-xs text-[var(--foreground)]/65 mt-0.5 leading-relaxed">
+              Comércios locais, condomínios e residências (B1, B2, B3). Avalia Geração Compartilhada (assinatura) e Solar Própria.
+            </div>
+          </div>
+        </button>
       </div>
 
       {/* Formulário de Identificação */}

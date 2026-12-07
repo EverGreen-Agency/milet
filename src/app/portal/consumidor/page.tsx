@@ -80,8 +80,11 @@ const ASSETS: readonly GenerationAssetPool[] = [
 
 export default function ConsumerPortalPage() {
   const [caseData, setCaseData] = useState<PortalCaseInput>(BASE_CASE);
+  const [offers, setOffers] = useState<readonly WholesaleOfferInput[]>(OFFERS);
+  const [assets, setAssets] = useState<readonly GenerationAssetPool[]>(ASSETS);
   const [consentShared, setConsentShared] = useState<boolean>(true);
   const [selectedOfferId, setSelectedOfferId] = useState<string>("off-acl-alvorada");
+  const [proposalFeedback, setProposalFeedback] = useState<string | null>(null);
   const [dataSource, setDataSource] = useState<"loading" | "postgres" | "demo_memory">("loading");
 
   useEffect(() => {
@@ -91,6 +94,7 @@ export default function ConsumerPortalPage() {
         if (payload?.source === "postgres" && payload.data) {
           setDataSource("postgres");
           const first = payload.data.intakes?.[0];
+          const baselineTotal = first ? Number(first.total_brl || 0) : BASE_CASE.baselineTotalBrl;
           if (first) {
             setCaseData({
               id: String(first.id),
@@ -100,12 +104,63 @@ export default function ConsumerPortalPage() {
               distributor: String(first.distributor || "Cemig"),
               submarket: "SE/CO",
               voltageGroup: String(first.voltage_group || "A4"),
-              consumptionKwh: Number(first.consumption_kwh || 12480),
+              consumptionKwh: Number(first.consumption_kwh || 0),
               contractedDemandKw: Number(first.contracted_demand_kw || 0),
-              baselineTotalBrl: Number(first.total_brl || 10920),
+              baselineTotalBrl: baselineTotal,
               consentShared: Boolean(first.opt_in_contact)
             });
             setConsentShared(Boolean(first.opt_in_contact));
+            if (first.selected_proposal_id) {
+              setSelectedOfferId(String(first.selected_proposal_id));
+            }
+          }
+
+          if (Array.isArray(payload.data.assets)) {
+            setAssets(
+              payload.data.assets.map((a: Record<string, unknown>) => ({
+                id: String(a.id),
+                tenantId: String(a.tenant_id),
+                name: String(a.name),
+                modality: "GD_COMPARTILHADA",
+                submarket: "SE/CO",
+                distributor: String(a.distributor),
+                capacityKw: Number(a.capacity_kw || 0),
+                availableKwhMonth: Number(a.available_kw || 0),
+                discountPercent: 18
+              }))
+            );
+          } else {
+            setAssets([]);
+          }
+
+          if (Array.isArray(payload.data.proposals) && payload.data.proposals.length > 0) {
+            const dbOffers: WholesaleOfferInput[] = payload.data.proposals.map((p: Record<string, unknown>) => {
+              const discountPct = Number(p.discount_percentage || 15);
+              const targetTotal = Math.max(0, Math.round(baselineTotal * (1 - discountPct / 100)));
+              const residual = Math.round(baselineTotal * 0.25);
+              const taxes = Math.round(baselineTotal * 0.14);
+              const miletFee = baselineTotal >= 5000 ? 190 : 49;
+              const energyCost = Math.max(0, targetTotal - residual - taxes - miletFee);
+              return {
+                id: String(p.id),
+                supplierTenantId: String(p.supplier_tenant_id),
+                supplierName: String(p.supplier_name || "Comercializadora Parceira"),
+                submarket: "SE/CO",
+                proposalType: p.proposal_type === "GD_ASSINATURA" ? "GD_ASSINATURA" : "ACL_VAREJISTA",
+                energyCostBrl: energyCost,
+                residualDistributionBrl: residual,
+                taxesBrl: taxes,
+                guaranteesBrl: 0,
+                miletFeeMonthlyBrl: miletFee,
+                contractTermMonths: Number(p.contract_term_months || 24)
+              };
+            });
+            setOffers(dbOffers);
+            if (!first?.selected_proposal_id) {
+              setSelectedOfferId(dbOffers[0]!.id);
+            }
+          } else {
+            setOffers([]);
           }
         } else {
           setDataSource("demo_memory");
@@ -131,9 +186,29 @@ export default function ConsumerPortalPage() {
     }
   };
 
+  const handleSelectOffer = async (offerId: string) => {
+    setSelectedOfferId(offerId);
+    setProposalFeedback(null);
+    if (dataSource === "postgres") {
+      const res = await fetch("/api/portal/actions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "select_proposal",
+          payload: { proposalId: offerId, intakeId: activeCase.id }
+        })
+      }).catch(() => null);
+      if (res?.ok) {
+        setProposalFeedback("Escolha registrada no PostgreSQL e auditada para o backoffice Milet.");
+        return;
+      }
+    }
+    setProposalFeedback("Rota selecionada nesta visualização.");
+  };
+
   const matches = useMemo(
-    () => matchCaseToOffers(activeCase, OFFERS, ASSETS, 2026),
-    [activeCase]
+    () => matchCaseToOffers(activeCase, offers, assets, 2026),
+    [activeCase, offers, assets]
   );
 
   const supplierPreview = useMemo(
@@ -216,65 +291,78 @@ export default function ConsumerPortalPage() {
           </span>
         </div>
 
-        <div className="space-y-3">
-          {matches.map((item) => {
-            const isChosen = selectedOfferId === item.offerId;
-            return (
-              <div
-                key={item.offerId}
-                className={`p-4 rounded-xl border transition-all flex flex-wrap items-center justify-between gap-4 ${
-                  isChosen
-                    ? "bg-[var(--background)] border-[var(--color-milet-amber)] ring-2 ring-[var(--color-milet-amber)]/30"
-                    : "bg-[var(--background)] border-[var(--border)]"
-                }`}
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-[var(--color-milet-amber)]/15 text-[var(--color-milet-amber-dark)] dark:text-[var(--color-milet-amber-light)]">
-                      Rank #{item.rank}
-                    </span>
-                    <span className="font-bold text-sm">{item.providerName}</span>
-                    <span className="font-mono text-[10px] px-2 py-0.5 rounded-full border border-[var(--border)]">
-                      {item.route}
-                    </span>
-                  </div>
-                  <div className="text-xs text-[var(--foreground)]/70 flex flex-wrap gap-3">
-                    <span>Taxa Milet explícita: {formatCurrencyBRL(item.miletFeeMonthlyBrl)}/mês</span>
-                    <span>Fio B aplicado: {Math.round(item.fioBShareApplied * 100)}%</span>
-                  </div>
-                </div>
+        {proposalFeedback ? (
+          <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-medium flex items-center gap-2">
+            <CheckCircle weight="fill" className="w-4 h-4 shrink-0" />
+            <span>{proposalFeedback}</span>
+          </div>
+        ) : null}
 
-                <div className="flex items-center gap-4">
-                  <div className="text-right">
-                    <div className="font-mono text-lg font-bold">
-                      {formatCurrencyBRL(item.totalAllInBrl)}/mês
+        <div className="space-y-3">
+          {matches.length === 0 ? (
+            <div className="p-5 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--background)] text-xs text-[var(--foreground)]/70">
+              Nenhuma cotação ou lastro GD publicado para sua distribuidora até o momento. Assim que uma comercializadora ou usina responder ao protocolo, as opções aparecem aqui lado a lado.
+            </div>
+          ) : (
+            matches.map((item) => {
+              const isChosen = selectedOfferId === item.offerId;
+              return (
+                <div
+                  key={item.offerId}
+                  className={`p-4 rounded-xl border transition-all flex flex-wrap items-center justify-between gap-4 ${
+                    isChosen
+                      ? "bg-[var(--background)] border-[var(--color-milet-amber)] ring-2 ring-[var(--color-milet-amber)]/30"
+                      : "bg-[var(--background)] border-[var(--border)]"
+                  }`}
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-[var(--color-milet-amber)]/15 text-[var(--color-milet-amber-dark)] dark:text-[var(--color-milet-amber-light)]">
+                        Rank #{item.rank}
+                      </span>
+                      <span className="font-bold text-sm">{item.providerName}</span>
+                      <span className="font-mono text-[10px] px-2 py-0.5 rounded-full border border-[var(--border)]">
+                        {item.route}
+                      </span>
                     </div>
-                    <div className="text-xs font-semibold text-emerald-600">
-                      Economia {formatCurrencyBRL(item.monthlySavingBrl)} ({item.savingPercent}%)
+                    <div className="text-xs text-[var(--foreground)]/70 flex flex-wrap gap-3">
+                      <span>Taxa Milet explícita: {formatCurrencyBRL(item.miletFeeMonthlyBrl)}/mês</span>
+                      <span>Fio B aplicado: {Math.round(item.fioBShareApplied * 100)}%</span>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedOfferId(item.offerId)}
-                    className={`px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
-                      isChosen
-                        ? "bg-emerald-600 text-white"
-                        : "bg-[var(--card)] border border-[var(--border-strong)] hover:border-[var(--color-milet-amber)]"
-                    }`}
-                  >
-                    {isChosen ? (
-                      <span className="inline-flex items-center gap-1">
-                        <CheckCircle weight="fill" className="w-3.5 h-3.5" />
-                        <span>Selecionada</span>
-                      </span>
-                    ) : (
-                      <span>Priorizar Rota</span>
-                    )}
-                  </button>
+
+                  <div className="flex items-center gap-4">
+                    <div className="text-right">
+                      <div className="font-mono text-lg font-bold">
+                        {formatCurrencyBRL(item.totalAllInBrl)}/mês
+                      </div>
+                      <div className="text-xs font-semibold text-emerald-600">
+                        Economia {formatCurrencyBRL(item.monthlySavingBrl)} ({item.savingPercent}%)
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleSelectOffer(item.offerId)}
+                      className={`px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
+                        isChosen
+                          ? "bg-emerald-600 text-white"
+                          : "bg-[var(--card)] border border-[var(--border-strong)] hover:border-[var(--color-milet-amber)]"
+                      }`}
+                    >
+                      {isChosen ? (
+                        <span className="inline-flex items-center gap-1">
+                          <CheckCircle weight="fill" className="w-3.5 h-3.5" />
+                          <span>Selecionada</span>
+                        </span>
+                      ) : (
+                        <span>Priorizar Rota</span>
+                      )}
+                    </button>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })
+          )}
         </div>
       </section>
 

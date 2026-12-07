@@ -293,9 +293,8 @@ export default function AdminPortalPage() {
         }
         if (payload.source === "postgres" && payload.data) {
           setDataSource("postgres");
-          if (Array.isArray(payload.data.intakes) && payload.data.intakes.length > 0) {
-            setCases(
-              payload.data.intakes.map((row: Record<string, unknown>) => ({
+          const mappedCases: ConciergeCase[] = Array.isArray(payload.data.intakes)
+            ? payload.data.intakes.map((row: Record<string, unknown>) => ({
                 id: String(row.id),
                 tenantId: `t-intake-${String(row.id).slice(0, 8)}`,
                 companyName: String(row.company_name || row.lead_name || "Empresa PME"),
@@ -310,9 +309,10 @@ export default function AdminPortalPage() {
                 pendingAction: String(row.pending_action || "Conferir fatura e iniciar cotação RFQ"),
                 hasBlocker: Boolean(row.has_blocker)
               }))
-            );
-          }
-          if (Array.isArray(payload.data.users) && payload.data.users.length > 0) {
+            : [];
+          setCases(mappedCases);
+
+          if (Array.isArray(payload.data.users)) {
             setUsers(
               payload.data.users.map((u: Record<string, unknown>) => ({
                 id: String(u.id),
@@ -325,7 +325,31 @@ export default function AdminPortalPage() {
               }))
             );
           }
-          if (Array.isArray(payload.data.auditTrail) && payload.data.auditTrail.length > 0) {
+
+          if (Array.isArray(payload.data.assets)) {
+            setSupplyRows(
+              payload.data.assets.map((a: Record<string, unknown>) => {
+                const dist = String(a.distributor || "N/A");
+                const matchingDemand = mappedCases
+                  .filter((c) => c.distributor.toLowerCase() === dist.toLowerCase())
+                  .reduce((sum, c) => sum + c.consumptionKwh, 0);
+                return {
+                  id: String(a.id),
+                  partnerName: String(a.name),
+                  distributor: dist,
+                  submarket: "SE/CO",
+                  modality: String(a.modality || "GD_COMPARTILHADA"),
+                  availableKwhMonth: Math.max(1, Number(a.available_kw || 0)),
+                  pipelineDemandKwh: matchingDemand,
+                  homologated: String(a.status) === "ACTIVE"
+                };
+              })
+            );
+          } else {
+            setSupplyRows([]);
+          }
+
+          if (Array.isArray(payload.data.auditTrail)) {
             setAuditEvents(
               payload.data.auditTrail.map((ev: Record<string, unknown>) => ({
                 id: `AUD-${ev.id}`,
@@ -337,6 +361,7 @@ export default function AdminPortalPage() {
               }))
             );
           }
+
           if (Array.isArray(payload.data.funnelSummary)) {
             setFunnelSummary(payload.data.funnelSummary);
           }
@@ -420,7 +445,14 @@ export default function AdminPortalPage() {
     );
   };
 
-  const handleRoleChange = (userId: string, nextRole: UserRole) => {
+  const handleRoleChange = async (userId: string, nextRole: UserRole) => {
+    if (dataSource === "postgres") {
+      await fetch("/api/portal/actions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "update_user_role", payload: { userId, role: nextRole } })
+      }).catch(() => {});
+    }
     setUsers((prev) =>
       prev.map((user) => {
         if (user.id !== userId) return user;
@@ -509,7 +541,14 @@ export default function AdminPortalPage() {
     setInviteOrg("");
   };
 
-  const handleHomologatePartner = (partnerId: string) => {
+  const handleHomologatePartner = async (partnerId: string) => {
+    if (dataSource === "postgres") {
+      await fetch("/api/portal/actions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "homologate_asset", payload: { assetId: partnerId, nextStatus: "ACTIVE" } })
+      }).catch(() => {});
+    }
     setSupplyRows((prev) =>
       prev.map((row) => {
         if (row.id !== partnerId) return row;
@@ -979,8 +1018,13 @@ export default function AdminPortalPage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {supplyRows.map((row) => {
-              const occupancy = Math.min(100, Math.round((row.pipelineDemandKwh / row.availableKwhMonth) * 100));
+            {supplyRows.length === 0 ? (
+              <div className="md:col-span-2 p-5 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--background)] text-xs text-[var(--foreground)]/70">
+                Nenhuma usina ou cota GD cadastrada no PostgreSQL ainda. Ativos homologados no Portal de Usinas aparecem aqui automaticamente.
+              </div>
+            ) : (
+              supplyRows.map((row) => {
+                const occupancy = Math.min(100, Math.round((row.pipelineDemandKwh / row.availableKwhMonth) * 100));
               return (
                 <div
                   key={row.id}
@@ -1020,7 +1064,7 @@ export default function AdminPortalPage() {
                   {!row.homologated ? (
                     <button
                       type="button"
-                      onClick={() => handleHomologatePartner(row.id)}
+                      onClick={() => void handleHomologatePartner(row.id)}
                       className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white milet-amber-gradient cursor-pointer"
                     >
                       Homologar Ativo para Match
@@ -1028,7 +1072,8 @@ export default function AdminPortalPage() {
                   ) : null}
                 </div>
               );
-            })}
+            })
+            )}
           </div>
         </section>
       ) : null}

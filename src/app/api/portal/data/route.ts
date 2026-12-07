@@ -121,11 +121,13 @@ export async function GET(request: Request) {
           consumption_kwh: string;
           contracted_demand_kw: string;
           total_brl: string;
+          selected_proposal_id: string | null;
           opt_in_contact: boolean;
           stage: string;
         }>(
           `SELECT id::text, protocol_id, company_name, lead_name, document_number, distributor, state,
-                  voltage_group, consumption_kwh::text, contracted_demand_kw::text, total_brl::text, opt_in_contact, stage
+                  voltage_group, consumption_kwh::text, contracted_demand_kw::text, total_brl::text,
+                  selected_proposal_id, opt_in_contact, stage
            FROM public_intakes
            WHERE LOWER(lead_email) = LOWER($1)
            ORDER BY created_at DESC LIMIT 5`,
@@ -145,13 +147,40 @@ export async function GET(request: Request) {
         )
       ]);
 
+      const intakeRows = intakesRes?.rows ?? [];
+      const caseIds = intakeRows.map((row) => row.id);
+      const proposalsRes =
+        caseIds.length > 0
+          ? await runPostgresQuery<{
+              id: string;
+              case_id: string;
+              supplier_tenant_id: string;
+              supplier_name: string | null;
+              proposal_type: string;
+              discount_percentage: string | null;
+              contract_term_months: number;
+              status: string;
+              created_at: Date;
+            }>(
+              `SELECT p.id, p.case_id, p.supplier_tenant_id, t.name AS supplier_name,
+                      p.proposal_type, p.discount_percentage::text, p.contract_term_months, p.status, p.created_at
+               FROM energy_proposals p
+               LEFT JOIN tenants t ON t.id = p.supplier_tenant_id
+               WHERE p.case_id = ANY($1::text[])
+               ORDER BY p.created_at DESC
+               LIMIT 20`,
+              [caseIds]
+            )
+          : null;
+
       return NextResponse.json({
         source: "postgres",
         role: session.role,
         tenantId: session.tenantId,
         data: {
-          intakes: intakesRes?.rows ?? [],
-          assets: assetsRes?.rows ?? []
+          intakes: intakeRows,
+          assets: assetsRes?.rows ?? [],
+          proposals: proposalsRes?.rows ?? []
         }
       });
     }
@@ -192,8 +221,8 @@ export async function GET(request: Request) {
         )
       ]);
 
-      const maskedLeads = (leadsRes?.rows ?? []).map((row) =>
-        maskLeadForSupplier(
+      const maskedLeads = (leadsRes?.rows ?? []).map((row) => ({
+        ...maskLeadForSupplier(
           {
             id: row.id,
             tenantId: `t-intake-${row.id.slice(0, 8)}`,
@@ -208,8 +237,9 @@ export async function GET(request: Request) {
             consentShared: row.consent_granted && row.opt_in_contact
           },
           false
-        )
-      );
+        ),
+        baselineTotalBrl: Number(row.total_brl)
+      }));
 
       return NextResponse.json({
         source: "postgres",
@@ -223,27 +253,44 @@ export async function GET(request: Request) {
     }
 
     // USINA
-    const assetsRes = await runPostgresQuery<{
-      id: string;
-      tenant_id: string;
-      name: string;
-      source_type: string;
-      modality: string;
-      capacity_kw: string;
-      available_kw: string;
-      distributor: string;
-      status: string;
-    }>(
-      `SELECT id, tenant_id, name, source_type, modality, capacity_kw::text, available_kw::text, distributor, status
-       FROM generation_assets WHERE tenant_id = $1 ORDER BY id DESC LIMIT 20`,
-      [session.tenantId]
-    );
+    const [assetsRes, allocationsRes] = await Promise.all([
+      runPostgresQuery<{
+        id: string;
+        tenant_id: string;
+        name: string;
+        source_type: string;
+        modality: string;
+        capacity_kw: string;
+        available_kw: string;
+        distributor: string;
+        status: string;
+      }>(
+        `SELECT id, tenant_id, name, source_type, modality, capacity_kw::text, available_kw::text, distributor, status
+         FROM generation_assets WHERE tenant_id = $1 ORDER BY id DESC LIMIT 20`,
+        [session.tenantId]
+      ),
+      runPostgresQuery<{
+        id: string;
+        resource_id: string;
+        payload: Record<string, unknown>;
+        recorded_at: Date;
+      }>(
+        `SELECT id::text, resource_id, payload, recorded_at
+         FROM audit_trail
+         WHERE tenant_id = $1 AND action = 'ASSET_ALLOCATED'
+         ORDER BY id DESC LIMIT 15`,
+        [session.tenantId]
+      )
+    ]);
 
     return NextResponse.json({
       source: "postgres",
       role: session.role,
       tenantId: session.tenantId,
-      data: { assets: assetsRes?.rows ?? [] }
+      data: {
+        assets: assetsRes?.rows ?? [],
+        allocations: allocationsRes?.rows ?? []
+      }
     });
   } catch (err) {
     console.error("[portal/data] Error querying PostgreSQL:", err);

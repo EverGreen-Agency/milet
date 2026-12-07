@@ -61,12 +61,33 @@ export default function DiagnosticoPage() {
   const [showPitchBar, setShowPitchBar] = useState<boolean>(false);
   const [lead, setLead] = useState<LeadData>(EMPTY_LEAD);
 
-  // /diagnostico?demo=1 liga o modo de gravação; a visita pública começa limpa.
+  // /diagnostico?demo=1 liga o modo de gravação; ?perfil=grupo-b pré-seleciona baixa tensão.
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).has("demo")) {
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("demo")) {
       setDemoMode(true);
       setShowPitchBar(true);
       setLead(DEMO_LEAD);
+      return;
+    }
+    if (params.get("perfil") === "grupo-b") {
+      setLead((prev) => ({
+        ...prev,
+        profile: "home",
+        objective: "Avaliar desconto em geração compartilhada (GD) e dimensionamento solar próprio para Grupo B."
+      }));
+      setInvoice({
+        distributor: "Light",
+        period: "2026-08",
+        consumptionKwh: 1450,
+        total: 1580,
+        contractedDemandKw: 0,
+        voltageGroup: "B1",
+        tariffFlag: "Amarela",
+        fileName: "fatura-residencial-light-agosto-2026.pdf",
+        extractionSource: "fixture-home-b1",
+        confidenceScore: 0.97
+      });
     }
   }, []);
 
@@ -118,9 +139,37 @@ export default function DiagnosticoPage() {
 
   const handleLeadComplete = (validatedLead: LeadData) => {
     setLead(validatedLead);
-    if (validatedLead.distributor) {
-      setInvoice((prev) => ({ ...prev, distributor: validatedLead.distributor }));
-    }
+    setInvoice((prev) => {
+      if (validatedLead.profile === "home" && prev.extractionSource === "fixture-pme-a4") {
+        return {
+          distributor: validatedLead.distributor || "Light",
+          period: "2026-08",
+          consumptionKwh: 1450,
+          total: 1580,
+          contractedDemandKw: 0,
+          voltageGroup: "B1",
+          tariffFlag: "Amarela",
+          fileName: "fatura-residencial-light-agosto-2026.pdf",
+          extractionSource: "fixture-home-b1",
+          confidenceScore: 0.97
+        };
+      }
+      if (validatedLead.profile === "company" && prev.extractionSource === "fixture-home-b1") {
+        return {
+          distributor: validatedLead.distributor || "Cemig",
+          period: "2026-08",
+          consumptionKwh: 12480,
+          total: 10920,
+          contractedDemandKw: 75,
+          voltageGroup: "A4",
+          tariffFlag: "Amarela",
+          fileName: "fatura-sintetica-padaria-agosto-2026.pdf",
+          extractionSource: "fixture-pme-a4",
+          confidenceScore: 0.98
+        };
+      }
+      return validatedLead.distributor ? { ...prev, distributor: validatedLead.distributor } : prev;
+    });
     setCurrentStep(1);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -235,6 +284,8 @@ export default function DiagnosticoPage() {
             {currentStep === 3 && (
               <StepTechnicalBaseline
                 invoice={invoice}
+                leadCity={lead.city}
+                leadState={lead.state}
                 onBack={() => setCurrentStep(2)}
                 onComplete={handleTechnicalBaselineComplete}
               />

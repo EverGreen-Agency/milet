@@ -126,6 +126,42 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, auditHash: hash });
     }
 
+    if (action === "update_user_role" && session.role === "ADMIN") {
+      const userId = String(payload.userId ?? "").trim();
+      const role = String(payload.role ?? "").toUpperCase() as UserRole;
+      if (!userId || !PORTAL_ROLES.includes(role)) {
+        return NextResponse.json({ message: "Parâmetros inválidos para alteração de perfil." }, { status: 400 });
+      }
+      await runPostgresQuery("UPDATE portal_users SET role = $1::user_role WHERE id = $2", [role, userId]);
+      const hash = await appendAuditRecord({
+        tenantId: session.tenantId,
+        actorId: session.userId,
+        action: "USER_ROLE_UPDATED",
+        resourceType: "portal_user",
+        resourceId: userId,
+        payload: { role }
+      });
+      return NextResponse.json({ ok: true, auditHash: hash });
+    }
+
+    if (action === "homologate_asset" && session.role === "ADMIN") {
+      const assetId = String(payload.assetId ?? "").trim();
+      const nextStatus = String(payload.nextStatus ?? "ACTIVE").trim();
+      if (!assetId || !["ACTIVE", "INACTIVE", "SUSPENDED"].includes(nextStatus)) {
+        return NextResponse.json({ message: "Parâmetros inválidos para homologação de ativo." }, { status: 400 });
+      }
+      await runPostgresQuery("UPDATE generation_assets SET status = $1 WHERE id = $2", [nextStatus, assetId]);
+      const hash = await appendAuditRecord({
+        tenantId: session.tenantId,
+        actorId: session.userId,
+        action: "ASSET_HOMOLOGATED",
+        resourceType: "generation_asset",
+        resourceId: assetId,
+        payload: { nextStatus }
+      });
+      return NextResponse.json({ ok: true, auditHash: hash });
+    }
+
     if (action === "register_asset" && session.role === "USINA") {
       const name = String(payload.name ?? "").trim();
       const distributor = String(payload.distributor ?? "").trim();
@@ -253,6 +289,30 @@ export async function POST(request: Request) {
         payload: { optInContact }
       });
       return NextResponse.json({ ok: true, optInContact, auditHash: hash });
+    }
+
+    if (action === "select_proposal" && session.role === "CONSUMIDOR") {
+      const proposalId = String(payload.proposalId ?? "").trim();
+      const intakeId = String(payload.intakeId ?? "").trim();
+      if (!proposalId) {
+        return NextResponse.json({ message: "Informe o identificador da proposta." }, { status: 400 });
+      }
+      await runPostgresQuery("UPDATE energy_proposals SET status = 'ACCEPTED' WHERE id = $1", [proposalId]);
+      if (intakeId) {
+        await runPostgresQuery(
+          "UPDATE public_intakes SET selected_proposal_id = $1 WHERE id::text = $2 AND LOWER(lead_email) = LOWER($3)",
+          [proposalId, intakeId, session.email]
+        );
+      }
+      const hash = await appendAuditRecord({
+        tenantId: session.tenantId,
+        actorId: session.userId,
+        action: "PROPOSAL_SELECTED",
+        resourceType: "energy_proposal",
+        resourceId: proposalId,
+        payload: { intakeId: intakeId || null }
+      });
+      return NextResponse.json({ ok: true, proposalId, auditHash: hash });
     }
 
     return NextResponse.json({ message: "Ação não permitida para este perfil." }, { status: 403 });
