@@ -66,3 +66,19 @@ Este documento lista as tarefas ordenadas em **fatias verticais (tracer bullets)
   - [x] 5.2.1 Permitir cadastro de Comercializadoras e Usinas GD com status `Pendente KYC`, notificação Resend e homologação em `/portal/admin`.
 - [x] **5.3 Dimensionamento Solar por Satélite (`src/lib/solar-sizing.ts` + `GET /api/solar`)**
   - [x] 5.3.1 Integrar geocodificação gratuita (BrasilAPI CEP / Nominatim OSM) e irradiância real via PVGIS (Comissão Europeia) na Etapa 4 do diagnóstico.
+
+---
+
+## Bloco 6: Usabilidade do Piloto (Concluído)
+
+- [x] **6.1 Dados reais separados dos exemplos**
+  - [x] 6.1.1 Iniciar `/diagnostico` com a fatura vazia, rejeitar faturas `fixture-*` em `POST /api/intakes` (`SAMPLE_INVOICE`) e remover valores inventados nos campos vazios.
+- [x] **6.2 Continuidade da jornada**
+  - [x] 6.2.1 Salvar rascunho no navegador por 7 dias (`src/lib/diagnostic-draft.ts`) com aviso de retomada e bloqueio de etapas não alcançadas no stepper.
+  - [x] 6.2.2 Levar o cliente ao portal após o envio: tela de sucesso, link no e-mail de confirmação e `/login?email=` com Magic Link em destaque.
+- [x] **6.3 Funil com a economia antes do cadastro**
+  - [x] 6.3.1 Reordenar as etapas para Fatura → Conferência → Diagnóstico → Propostas → Contato (`step-lead-triage.tsx` como etapa final).
+  - [x] 6.3.2 Permitir digitação manual de valor, consumo e mês para quem está sem a fatura (`normalizeInvoicePeriod`).
+- [x] **6.4 Portal do Consumidor e acessibilidade**
+  - [x] 6.4.1 Exibir a linha do tempo do caso em linguagem de PME (`src/domain/case-progress.ts`) e estado vazio para quem ainda não enviou conta.
+  - [x] 6.4.2 Tornar os cartões de proposta navegáveis por teclado (`role="radiogroup"`).

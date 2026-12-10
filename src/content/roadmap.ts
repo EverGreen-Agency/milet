@@ -15,10 +15,10 @@ export interface RoadmapLane {
   cards: RoadmapCard[];
 }
 
-export const ROADMAP_UPDATED_AT = "06 dez 2026";
+export const ROADMAP_UPDATED_AT = "10 dez 2026";
 
 export const ROADMAP_INTRO =
-  "“Agora” representa a frente priorizada no backlog consolidado. O diagnóstico público já atende Grupo A e Grupo B com upload S3, OCR validado sem fallback falso, persistência em PostgreSQL (`public_intakes`, `funnel_events`, `aneel_tariffs`), 248 tarifas vigentes da ANEEL, dimensionamento solar próprio via satélite PVGIS, onboarding de parceiros em `/parceiros`, Magic Link e os 4 portais conectados ao banco com 100% de cobertura V8 nos módulos testados; cotações vinculantes em operação com clientes pagantes seguem como próximo marco.";
+  "“Agora” representa a frente priorizada no backlog consolidado. O diagnóstico público já atende Grupo A e Grupo B, mostra a economia antes de pedir contato e guarda o progresso no navegador, com upload S3, OCR validado sem fallback falso, persistência em PostgreSQL (`public_intakes`, `funnel_events`, `aneel_tariffs`), 248 tarifas vigentes da ANEEL, dimensionamento solar próprio via satélite PVGIS, onboarding de parceiros em `/parceiros`, Magic Link e os 4 portais conectados ao banco com 100% de cobertura V8 nos módulos testados; cotações vinculantes em operação com clientes pagantes seguem como próximo marco.";
 
 export const ROADMAP_LANES: RoadmapLane[] = [
   {
@@ -33,7 +33,7 @@ export const ROADMAP_LANES: RoadmapLane[] = [
           "Descoberta inicial, upload S3 privado, leitura multimodal com checagem determinística sem fallback falso e conferência humana com medição de correções.",
         ids: ["EP-01", "F1.1", "F1.2", "US-001", "US-002", "US-003"],
         evidence:
-          "fluxo público em `/diagnostico` conectado a S3, Gemini OCR validado, Postgres (`public_intakes` e `funnel_events`) e Resend; aguarda validação com leads orgânicos.",
+          "fluxo público em `/diagnostico` conectado a S3, Gemini OCR validado, Postgres (`public_intakes` e `funnel_events`) e Resend, com digitação manual para quem está sem a fatura e rascunho retomável; aguarda validação com leads orgânicos.",
       },
       {
         status: { label: "Implementado no código", tone: "implemented" },
@@ -51,7 +51,7 @@ export const ROADMAP_LANES: RoadmapLane[] = [
           "Checklist, linha do tempo, fila concierge, economia prevista versus realizada e trilha de auditoria persistida no banco.",
         ids: ["EP-04–EP-06", "F4.1", "F4.2", "F5.1", "F6.1", "F6.3", "US-016", "US-019", "US-021", "US-025", "US-027"],
         evidence:
-          "portais Admin, Consumidor, Comercializadora e Usinas conectados ao PostgreSQL sem mocks residuais, onboarding `/parceiros` em verificação KYC, homologação de ativos e `audit_trail` imutável.",
+          "portais Admin, Consumidor, Comercializadora e Usinas conectados ao PostgreSQL sem mocks residuais, linha do tempo do caso para o consumidor, onboarding `/parceiros` em verificação KYC, homologação de ativos e `audit_trail` imutável.",
       },
     ],
   },
@@ -238,7 +238,7 @@ export const CURRENT_EVIDENCE: EvidenceCard[] = [
     status: { label: "Implementado", tone: "implemented" },
     title: "Fundação de runtime, RLS e banco em nuvem",
     description:
-      "API NestJS, contratos, PostgreSQL 18 na Railway (migrações 001–010), auditoria append-only e suíte completa de testes (100% de cobertura V8 em 20 módulos de `src/`).",
+      "API NestJS, contratos, PostgreSQL 18 na Railway (migrações 001–010), auditoria append-only e suíte completa de testes (100% de cobertura V8 em 22 módulos de `src/`).",
     links: [
       { label: "Ver contrato da API", href: "/openapi/v1/openapi.json", external: true },
       { label: "Ler a evidência", href: "/build-in-public" },
@@ -262,7 +262,7 @@ export const CURRENT_EVIDENCE: EvidenceCard[] = [
     status: { label: "Implementado", tone: "implemented" },
     title: "Diagnóstico Grupo A/B com S3, OCR, ANEEL, PVGIS e Funil",
     description:
-      "Jornada `/diagnostico` conectada ao S3 privado, Gemini OCR com checagem determinística (sem fallback falso), 248 tarifas vigentes da ANEEL, dimensionamento solar via satélite PVGIS, persistência em `public_intakes`, Resend e telemetria consentida.",
+      "Jornada `/diagnostico` que mostra a economia antes de pedir contato, conectada ao S3 privado, Gemini OCR com checagem determinística (sem fallback falso), 248 tarifas vigentes da ANEEL, dimensionamento solar via satélite PVGIS, persistência em `public_intakes`, Resend e telemetria consentida.",
     links: [{ label: "Entrar no diagnóstico", href: "/diagnostico" }],
   },
   {

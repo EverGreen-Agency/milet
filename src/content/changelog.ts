@@ -26,6 +26,36 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "entry-011",
+    number: "011",
+    area: "Usabilidade do Piloto: Economia Antes do Cadastro, Rascunho e Portal do Consumidor",
+    railLabel: "Usabilidade do piloto",
+    date: "2026-12-10",
+    dateLabel: "10 de dezembro de 2026",
+    dateShort: "10 DEZ",
+    status: { label: "Implementado no código", tone: "implemented" },
+    title: "O diagnóstico mostra a economia antes de pedir cadastro, guarda o progresso e leva o cliente ao portal, que mostra o andamento do caso em linguagem simples.",
+    problem:
+      "O diagnóstico pedia nome, e-mail, telefone e CNPJ antes de mostrar qualquer número, recomeçava do zero ao recarregar a página e abria com uma fatura de exemplo já preenchida, que podia virar um lead real. Depois do envio, o cliente não tinha caminho para o portal, e o portal ainda exibia termos internos como “Motor determinístico ADR-008” e “PostgreSQL Live”.",
+    deliveries: [
+      "**Economia antes do cadastro:** a jornada `/diagnostico` passou a seguir a ordem Fatura → Conferência → Diagnóstico → Propostas → Contato. O contato só é pedido depois que a pessoa vê a economia, ao lado de um resumo da rota que ela escolheu.",
+      "**Exemplos fora dos leads reais:** o diagnóstico começa com a fatura vazia, os exemplos terminam em “Analisar a minha conta” e `POST /api/intakes` recusa faturas de exemplo com o código `SAMPLE_INVOICE`. Também saíram os valores inventados que preenchiam campos vazios (distribuidora, demanda, período e consumo).",
+      "**Sem a fatura em mãos:** a pessoa pode digitar valor, consumo e mês de referência, e a tela marca esses dados como “Informado por você”. O mês lido pelo OCR passa por `normalizeInvoicePeriod` em vez de cair num mês fixo.",
+      "**Progresso salvo:** rascunho guardado no navegador por 7 dias (`src/lib/diagnostic-draft.ts`), com o aviso “Continuamos de onde você parou” e a opção de recomeçar. O stepper não deixa pular para etapas ainda não alcançadas.",
+      "**Do envio ao portal:** tela de sucesso com protocolo e próximos passos, link “Acompanhar no portal” também no e-mail de confirmação, e login com o e-mail já preenchido, mostrando só o Magic Link em produção.",
+      "**Portal do consumidor em linguagem de PME:** linha do tempo do caso em 5 etapas com o protocolo (`src/domain/case-progress.ts`), estado vazio para quem ainda não enviou conta e textos sem jargão interno.",
+      "**Acessibilidade:** os cartões de proposta viraram um grupo de opções que funciona pelo teclado (`role=\"radiogroup\"`, Enter e Espaço)."
+    ],
+    evidence:
+      "86 testes Vitest aprovados com 100% de cobertura V8 em 22 módulos de `src/`, `npm run ci` verde (`check`, `typecheck`, `test` e `next build`) e jornada percorrida no Chrome em desktop e celular: digitação manual, rascunho retomado após recarregar, exemplo sem envio, envio com link para o portal e linha do tempo do caso.",
+    limit:
+      "Sem tráfego relevante no piloto, a nova ordem foi aplicada sem teste A/B; o efeito na conversão ainda precisa ser medido nos eventos de funil. A etapa mostrada ao cliente depende de o backoffice atualizar o caso no portal Admin.",
+    links: [
+      { label: "Fazer o diagnóstico", href: "/diagnostico" },
+      { label: "Acompanhar no portal", href: "/login" }
+    ]
+  },
+  {
     id: "entry-010",
     number: "010",
     area: "Grupo B, Parceiros B2B, Portais Sem Mocks & Satélite PVGIS",
@@ -345,7 +375,7 @@ export const VERSION_LIMITS: ReadonlyArray<{ title: string; items: string[] }> =
   {
     title: "Produto e dados",
     items: [
-      "O fluxo público atende Grupo A e Grupo B com upload S3 privado (até 3 MB), OCR validado sem fallback falso e dimensionamento solar por satélite PVGIS (BrasilAPI/Nominatim).",
+      "O fluxo público atende Grupo A e Grupo B e mostra a economia antes de pedir contato, com upload S3 privado (até 3 MB), OCR validado sem fallback falso, digitação manual, rascunho salvo no navegador e dimensionamento solar por satélite PVGIS (BrasilAPI/Nominatim).",
       "Diagnósticos reais, telemetria de funil, parceiros em verificação KYC e 248 tarifas vigentes de 10 distribuidoras da ANEEL já operam em PostgreSQL na Railway.",
       "Os cálculos são determinísticos sobre tarifas homologadas e dados de satélite, mas ainda não substituem proposta comercial vinculante de comercializadora.",
     ],
