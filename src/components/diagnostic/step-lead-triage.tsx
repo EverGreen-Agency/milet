@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Buildings, HouseLine, ArrowRight, ShieldCheck } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowRight, ShieldCheck, Star, Warning } from "@phosphor-icons/react";
+import { formatCurrencyBRL, type NormalizedProposal } from "@/domain/energy-engine";
 
 export interface LeadData {
   name: string;
@@ -20,6 +21,13 @@ export interface LeadData {
 
 interface StepLeadTriageProps {
   initialLead: LeadData;
+  /** Baixa tensão (Grupo B): nome da empresa passa a ser opcional. */
+  isGroupB: boolean;
+  /** Proposta escolhida na etapa anterior, mostrada como resumo do que a pessoa vai receber. */
+  selectedProposal?: NormalizedProposal | null;
+  isSubmitting?: boolean;
+  errorMessage?: string | null;
+  onBack?: () => void;
   onComplete: (lead: LeadData) => void;
 }
 
@@ -38,7 +46,15 @@ export function formatPhoneNumber(value: string): string {
   return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
 }
 
-export function StepLeadTriage({ initialLead, onComplete }: StepLeadTriageProps) {
+export function StepLeadTriage({
+  initialLead,
+  isGroupB,
+  selectedProposal,
+  isSubmitting = false,
+  errorMessage,
+  onBack,
+  onComplete
+}: StepLeadTriageProps) {
   const [lead, setLead] = useState<LeadData>({
     ...initialLead,
     consentDataProcessing: true,
@@ -77,7 +93,7 @@ export function StepLeadTriage({ initialLead, onComplete }: StepLeadTriageProps)
       }
     }
 
-    if (lead.profile === "company" && !lead.companyName.trim()) {
+    if (!isGroupB && !lead.companyName.trim()) {
       newErrors.companyName = "Informe a razão social ou nome da empresa.";
     }
 
@@ -90,6 +106,7 @@ export function StepLeadTriage({ initialLead, onComplete }: StepLeadTriageProps)
     if (validate()) {
       onComplete({
         ...lead,
+        profile: isGroupB ? "home" : "company",
         consentDataProcessing: true,
         optInContact: true
       });
@@ -101,63 +118,44 @@ export function StepLeadTriage({ initialLead, onComplete }: StepLeadTriageProps)
       {/* Header da seção */}
       <div className="space-y-2">
         <span className="text-xs uppercase tracking-wider text-[var(--color-milet-amber-dark)] dark:text-[var(--color-milet-amber-light)] font-bold">
-          Etapa 1 de 5
+          Etapa 5 de 5
         </span>
         <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[var(--foreground)]">
-          Seu contexto e identificação
+          Para onde enviamos o relatório?
         </h2>
         <p className="text-sm text-[var(--foreground)]/70 max-w-2xl leading-relaxed">
-          Selecione se a unidade está no Grupo A (média/alta tensão) ou Grupo B (baixa tensão) e informe seus dados para receber o diagnóstico tarifário. Concessionária, cidade e consumo serão lidos da fatura no próximo passo.
+          A estimativa já está pronta. Deixe seu contato para receber o relatório completo e as propostas reais das comercializadoras e usinas parceiras.
         </p>
       </div>
 
-      {/* Seleção explícita de Perfil Energético: Grupo A vs Grupo B */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <button
-          type="button"
-          onClick={() => setLead({ ...lead, profile: "company" })}
-          className={`p-4 rounded-xl border text-left transition-all flex items-start gap-3 cursor-pointer ${
-            lead.profile === "company"
-              ? "border-[var(--color-milet-amber)] bg-[var(--card)] ring-2 ring-[var(--color-milet-amber)]/30 shadow-xs"
-              : "border-[var(--border)] bg-[var(--card)]/60 hover:border-[var(--color-milet-amber)]/50"
-          }`}
-        >
-          <div className="w-9 h-9 shrink-0 rounded-lg bg-[var(--color-milet-amber)]/10 text-[var(--color-milet-amber-dark)] dark:text-[var(--color-milet-amber-light)] flex items-center justify-center">
-            <Buildings weight="fill" className="w-5 h-5" />
+      {selectedProposal ? (
+        <div className="p-5 rounded-2xl bg-[var(--card)] border border-[var(--color-milet-amber)]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <span className="text-[11px] uppercase tracking-wider font-bold text-[var(--foreground)]/60 flex items-center gap-1.5">
+              <Star weight="fill" className="w-3.5 h-3.5 text-[var(--color-milet-amber)]" />
+              Rota que você priorizou
+            </span>
+            <div className="font-serif font-bold text-lg text-[var(--foreground)]">{selectedProposal.supplier}</div>
+            <div className="text-xs text-[var(--foreground)]/60">{selectedProposal.route} · {selectedProposal.termMonths} meses</div>
           </div>
-          <div>
-            <div className="font-bold text-sm text-[var(--foreground)]">Grupo A · Média / Alta Tensão</div>
-            <div className="text-xs text-[var(--foreground)]/65 mt-0.5 leading-relaxed">
-              Empresas, indústrias e grandes comércios com demanda contratada (A4, A3a). Avalia Mercado Livre, Solar e GD.
+          <div className="sm:text-right">
+            <div className="font-serif font-bold text-2xl text-[var(--foreground)]">
+              {formatCurrencyBRL(selectedProposal.total)}
+              <span className="text-xs font-sans font-normal text-[var(--foreground)]/60 ml-1">/mês</span>
             </div>
+            {selectedProposal.monthlySaving > 0 ? (
+              <div className="text-xs font-bold text-emerald-600">
+                Economia estimada de {formatCurrencyBRL(selectedProposal.monthlySaving)}/mês
+              </div>
+            ) : null}
           </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setLead({ ...lead, profile: "home" })}
-          className={`p-4 rounded-xl border text-left transition-all flex items-start gap-3 cursor-pointer ${
-            lead.profile === "home"
-              ? "border-[var(--color-milet-amber)] bg-[var(--card)] ring-2 ring-[var(--color-milet-amber)]/30 shadow-xs"
-              : "border-[var(--border)] bg-[var(--card)]/60 hover:border-[var(--color-milet-amber)]/50"
-          }`}
-        >
-          <div className="w-9 h-9 shrink-0 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
-            <HouseLine weight="fill" className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="font-bold text-sm text-[var(--foreground)]">Grupo B · Baixa Tensão (GD)</div>
-            <div className="text-xs text-[var(--foreground)]/65 mt-0.5 leading-relaxed">
-              Comércios locais, condomínios e residências (B1, B2, B3). Avalia Geração Compartilhada (assinatura) e Solar Própria.
-            </div>
-          </div>
-        </button>
-      </div>
+        </div>
+      ) : null}
 
       {/* Formulário de Identificação */}
       <div className="p-6 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-6">
         <h3 className="font-serif font-bold text-base text-[var(--foreground)] border-b border-[var(--border)] pb-3">
-          Dados do Solicitante
+          Seus dados de contato
         </h3>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -212,7 +210,7 @@ export function StepLeadTriage({ initialLead, onComplete }: StepLeadTriageProps)
             {errors.phone ? <span className="text-[11px] text-rose-500 mt-1 block">{errors.phone}</span> : null}
           </div>
 
-          {lead.profile === "company" ? (
+          {!isGroupB ? (
             <div>
               <label htmlFor="lead-company" className="block text-xs font-semibold text-[var(--foreground)]/80 mb-1">
                 Nome da Empresa / Razão Social *
@@ -262,22 +260,44 @@ export function StepLeadTriage({ initialLead, onComplete }: StepLeadTriageProps)
         </div>
       </div>
 
+      {errorMessage ? (
+        <div role="alert" className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 text-xs font-medium flex items-center gap-2">
+          <Warning weight="fill" className="w-4 h-4 shrink-0" />
+          <span>{errorMessage}</span>
+        </div>
+      ) : null}
+
       {/* Ação e Conformidade LGPD Sem Fricção */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
-        <div className="flex items-center gap-2 text-xs text-[var(--foreground)]/65 max-w-md">
+      <div className="space-y-4 pt-2">
+        <div className="flex items-center gap-2 text-xs text-[var(--foreground)]/65 max-w-xl">
           <ShieldCheck weight="fill" className="w-5 h-5 text-emerald-500 shrink-0" />
           <span>
-            Seus dados são criptografados e utilizados exclusivamente para emissão do seu diagnóstico e conferência regulatória (LGPD Art. 7º, V).
+            Seus dados são usados só para emitir o diagnóstico e falar com você sobre ele (LGPD Art. 7º, V). Fornecedores não veem seu nome nem CNPJ sem a sua autorização.
           </span>
         </div>
 
-        <button
-          type="submit"
-          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-semibold text-white milet-amber-gradient shadow-md hover:brightness-105 transition-all duration-200 active:scale-98 cursor-pointer"
-        >
-          <span>Continuar para envio da fatura</span>
-          <ArrowRight weight="bold" className="w-4 h-4" />
-        </button>
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-[var(--border)]">
+          {onBack ? (
+            <button
+              type="button"
+              onClick={onBack}
+              disabled={isSubmitting}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-[var(--foreground)]/80 bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--background)] transition-all cursor-pointer disabled:opacity-50"
+            >
+              <ArrowLeft weight="bold" className="w-4 h-4" />
+              <span>Voltar para propostas</span>
+            </button>
+          ) : <span />}
+
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-semibold text-white milet-amber-gradient shadow-md hover:brightness-105 transition-all duration-200 active:scale-98 cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+          >
+            <span>{isSubmitting ? "Enviando…" : "Receber relatório e propostas"}</span>
+            {isSubmitting ? null : <ArrowRight weight="bold" className="w-4 h-4" />}
+          </button>
+        </div>
       </div>
     </form>
   );

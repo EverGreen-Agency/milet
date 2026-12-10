@@ -36,7 +36,8 @@ export interface InvoiceExtractedData extends InvoiceInput {
 
 interface StepInvoiceUploadProps {
   initialInvoice: InvoiceExtractedData;
-  onBack: () => void;
+  /** Primeira etapa do fluxo: sem "voltar" quando ausente. */
+  onBack?: () => void;
   onComplete: (invoice: InvoiceExtractedData) => void;
 }
 
@@ -342,13 +343,13 @@ export function StepInvoiceUpload({ initialInvoice, onBack, onComplete }: StepIn
       {/* Header da seção */}
       <div className="space-y-2">
         <span className="text-xs uppercase tracking-wider text-[var(--color-milet-amber-dark)] dark:text-[var(--color-milet-amber-light)] font-bold">
-          Etapa 2 de 5
+          Etapa 1 de 5
         </span>
         <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[var(--foreground)]">
           Comece pela conta que você já recebe
         </h2>
         <p className="text-sm text-[var(--foreground)]/70 max-w-2xl leading-relaxed">
-          Envie o PDF ou foto da fatura de energia da sua empresa. Nosso motor estruturado lê as grandezas de consumo, demanda e tributos sem digitação manual.
+          Envie o PDF ou a foto da sua conta de luz. Lemos consumo, demanda e tributos para você e mostramos a economia possível antes de pedir qualquer cadastro.
         </p>
       </div>
 
@@ -525,14 +526,16 @@ export function StepInvoiceUpload({ initialInvoice, onBack, onComplete }: StepIn
 
       {/* Botões de Ação */}
       <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-[var(--border)]">
-        <button
-          type="button"
-          onClick={onBack}
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-[var(--foreground)]/80 bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--background)] transition-all cursor-pointer"
-        >
-          <ArrowLeft weight="bold" className="w-4 h-4" />
-          <span>Voltar para Cadastro</span>
-        </button>
+        {onBack ? (
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-[var(--foreground)]/80 bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--background)] transition-all cursor-pointer"
+          >
+            <ArrowLeft weight="bold" className="w-4 h-4" />
+            <span>Voltar</span>
+          </button>
+        ) : <span className="hidden sm:block" />}
 
         <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-3">
           <button

@@ -9,36 +9,37 @@ export interface StepItem {
   description: string;
 }
 
+// Valor primeiro: a pessoa vê a economia antes de deixar o contato.
 export const DIAGNOSTIC_STEPS: readonly StepItem[] = [
   {
-    id: "cadastro",
-    label: "Cadastro & Triagem",
-    shortLabel: "1. Cadastro",
-    description: "Identificação do solicitante e perfil da unidade"
-  },
-  {
     id: "fatura",
-    label: "Fatura & OCR",
-    shortLabel: "2. Fatura",
-    description: "Upload de conta ou seleção de caso real"
+    label: "Sua conta de luz",
+    shortLabel: "1. Fatura",
+    description: "Envie a fatura ou digite os valores"
   },
   {
     id: "conferencia",
-    label: "Conferência Assistida",
-    shortLabel: "3. Conferência",
-    description: "Validação dos dados lidos pela IA"
+    label: "Conferência",
+    shortLabel: "2. Conferência",
+    description: "Confira os valores lidos"
   },
   {
     id: "diagnostico",
-    label: "Diagnóstico & Baseline",
-    shortLabel: "4. Diagnóstico",
-    description: "Custo atual decomposto e rotas regulatórias"
+    label: "Diagnóstico",
+    shortLabel: "3. Diagnóstico",
+    description: "Para onde vai o seu dinheiro"
   },
   {
     id: "propostas",
     label: "Comparar propostas",
-    shortLabel: "5. Propostas",
-    description: "Comparação transparente e seleção"
+    shortLabel: "4. Propostas",
+    description: "Custo total lado a lado"
+  },
+  {
+    id: "contato",
+    label: "Receber relatório",
+    shortLabel: "5. Contato",
+    description: "Para onde enviamos as propostas"
   }
 ];
 

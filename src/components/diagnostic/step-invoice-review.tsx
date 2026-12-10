@@ -67,7 +67,7 @@ export function StepInvoiceReview({ invoice: initialInvoice, onBack, onComplete 
       <div className="space-y-2">
         <div className="flex items-center gap-2">
           <span className="text-xs uppercase tracking-wider text-[var(--color-milet-amber-dark)] dark:text-[var(--color-milet-amber-light)] font-bold">
-            Etapa 3 de 5
+            Etapa 2 de 5
           </span>
           <span className="text-[var(--border-strong)]">•</span>
           <span className="inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full bg-[var(--color-milet-amber)]/10 text-[var(--color-milet-amber-dark)] dark:text-[var(--color-milet-amber-light)] font-bold border border-[var(--color-milet-amber)]/30">

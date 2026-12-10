@@ -86,7 +86,7 @@ export function StepTechnicalBaseline({ invoice, leadCity, leadState, onBack, on
       {/* Header da seção */}
       <div className="space-y-2">
         <span className="text-xs uppercase tracking-wider text-[var(--color-milet-amber-dark)] dark:text-[var(--color-milet-amber-light)] font-bold">
-          Etapa 4 de 5
+          Etapa 3 de 5
         </span>
         <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[var(--foreground)]">
           Diagnóstico &amp; Decomposição da Fatura

@@ -79,10 +79,11 @@ describe("diagnostic-draft", () => {
       0
     );
     const restored = loadDiagnosticDraft(storage, 0);
-    // Sem fatura real, a retomada volta para a etapa de envio da fatura.
+    // Sem fatura real, a retomada volta para a etapa de envio da fatura (a primeira).
     expect(restored?.invoice).toBeNull();
-    expect(restored?.step).toBe(1);
-    expect(restored?.maxStep).toBe(1);
+    expect(restored?.step).toBe(0);
+    expect(restored?.maxStep).toBe(0);
+    expect(restored?.lead).toEqual(DRAFT.lead);
   });
 
   it("clears drafts and survives storage that throws (private mode, quota)", () => {

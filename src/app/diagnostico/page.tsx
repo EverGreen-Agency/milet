@@ -11,8 +11,10 @@ import { StepInvoiceUpload, type InvoiceExtractedData } from "@/components/diagn
 import { StepInvoiceReview } from "@/components/diagnostic/step-invoice-review";
 import { StepTechnicalBaseline } from "@/components/diagnostic/step-technical-baseline";
 import { StepProposalsAllIn } from "@/components/diagnostic/step-proposals-allin";
-import { buildDynamicProposalsForInvoice } from "@/domain/energy-engine";
-import { trackValidationEvent } from "@/lib/experiment-tracking";
+import { DiagnosticSuccess } from "@/components/diagnostic/diagnostic-success";
+import { buildDynamicProposalsForInvoice, type NormalizedProposal } from "@/domain/energy-engine";
+import { assignPmeVariant } from "@/domain/experiments";
+import { getValidationSessionId, trackValidationEvent } from "@/lib/experiment-tracking";
 import {
   clearDiagnosticDraft,
   loadDiagnosticDraft,
@@ -22,12 +24,13 @@ import {
 import { VideoCamera, EyeSlash, ArrowCounterClockwise } from "@phosphor-icons/react";
 
 // Deixas do bloco 05 do roteiro (supernova/pitch/roteiro.md). Só aparecem em /diagnostico?demo=1.
+// Ordem "valor primeiro": fatura → conferência → diagnóstico → propostas → contato.
 const PITCH_CUES: readonly { shot: string; time: string; cue: string }[] = [
-  { shot: "SETUP", time: "antes de gravar", cue: "Avançar com os dados de demonstração já preenchidos" },
   { shot: "M1", time: "1:06–1:13", cue: "Usar fatura de demonstração · manter a leitura inteira na tela" },
   { shot: "M2", time: "1:13–1:21", cue: "Passaporte Energético · consumo, demanda, distribuidora" },
   { shot: "M3", time: "1:21–1:29", cue: "Rotas avaliadas · mercado livre, solar própria, compartilhada" },
-  { shot: "M4", time: "1:29–1:40", cue: "Custo total lado a lado · Nenhuma oferta compra posição" }
+  { shot: "M4", time: "1:29–1:40", cue: "Custo total lado a lado · Nenhuma oferta compra posição" },
+  { shot: "FIM", time: "fora do vídeo", cue: "Contato · só para quem quer receber as propostas" }
 ];
 
 const EMPTY_LEAD: LeadData = {
@@ -83,19 +86,6 @@ const SAMPLE_INVOICE_A4: InvoiceExtractedData = {
   confidenceScore: 0.98
 };
 
-const SAMPLE_INVOICE_B1: InvoiceExtractedData = {
-  distributor: "Light",
-  period: "2026-08",
-  consumptionKwh: 1450,
-  total: 1580,
-  contractedDemandKw: 0,
-  voltageGroup: "B1",
-  tariffFlag: "Amarela",
-  fileName: "fatura-residencial-light-agosto-2026.pdf",
-  extractionSource: "fixture-home-b1",
-  confidenceScore: 0.97
-};
-
 const LAST_STEP = 4;
 
 function browserStorage(): DraftStorage | null {
@@ -116,6 +106,10 @@ export default function DiagnosticoPage() {
   const [hydrated, setHydrated] = useState<boolean>(false);
   const [submitted, setSubmitted] = useState<boolean>(false);
   const [resumedFromDraft, setResumedFromDraft] = useState<boolean>(false);
+  const [selectedProposal, setSelectedProposal] = useState<NormalizedProposal | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submission, setSubmission] = useState<{ protocolId: string; emailDelivered: boolean } | null>(null);
 
   // /diagnostico?demo=1 liga o modo de gravação; ?perfil=grupo-b pré-seleciona baixa tensão.
   // Fora do modo demo, retoma o rascunho salvo neste navegador (se houver).
@@ -163,6 +157,7 @@ export default function DiagnosticoPage() {
   }, [currentStep, demoMode]);
 
   const goToStep = (step: number) => {
+    setResumedFromDraft(false);
     setCurrentStep(step);
     setMaxStep((prev) => Math.max(prev, step));
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -194,32 +189,30 @@ export default function DiagnosticoPage() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [demoMode]);
 
-  const handleLeadComplete = (validatedLead: LeadData) => {
-    setLead(validatedLead);
-    setInvoice((prev) => {
-      // Só o exemplo de demonstração acompanha a troca de perfil; fatura real nunca é substituída.
-      if (validatedLead.profile === "home" && prev.extractionSource === "fixture-pme-a4") return SAMPLE_INVOICE_B1;
-      if (validatedLead.profile === "company" && prev.extractionSource === "fixture-home-b1") return SAMPLE_INVOICE_A4;
-      return validatedLead.distributor ? { ...prev, distributor: validatedLead.distributor } : prev;
-    });
-    goToStep(1);
-  };
-
   const handleInvoiceUploadComplete = (extractedInvoice: InvoiceExtractedData) => {
-    // Sem grupo lido da fatura (digitação manual), parte do perfil escolhido na etapa 1.
+    // Sem grupo lido da fatura (digitação manual), parte do perfil da landing (?perfil=grupo-b).
     const voltageGroup = extractedInvoice.voltageGroup || (lead.profile === "home" ? "B1" : "A4");
     setInvoice({ ...extractedInvoice, voltageGroup });
-    goToStep(2);
+    goToStep(1);
   };
 
   const handleInvoiceReviewComplete = (reviewedInvoice: InvoiceExtractedData) => {
     setInvoice(reviewedInvoice);
-    goToStep(3);
+    // Valores mudaram: a proposta escolhida antes precisa ser recalculada na etapa de propostas.
+    setSelectedProposal(null);
+    goToStep(2);
   };
 
   const handleTechnicalBaselineComplete = () => {
+    goToStep(3);
+  };
+
+  const handleProposalChosen = (proposal: NormalizedProposal) => {
+    setSelectedProposal(proposal);
     goToStep(4);
   };
+
+  const isGroupB = String(invoice.voltageGroup ?? "").toUpperCase().startsWith("B");
 
   const handleSubmitted = () => {
     setSubmitted(true);
@@ -228,9 +221,66 @@ export default function DiagnosticoPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const handleSubmitIntake = async (validatedLead: LeadData) => {
+    setLead(validatedLead);
+    setIsSubmitting(true);
+    setSubmitError(null);
+    try {
+      const res = await fetch("/api/intakes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: validatedLead.name,
+          email: validatedLead.email,
+          phone: validatedLead.phone,
+          companyName: validatedLead.companyName,
+          documentNumber: validatedLead.documentNumber,
+          city: validatedLead.city,
+          state: validatedLead.state,
+          profile: validatedLead.profile,
+          objective: validatedLead.objective,
+          consumptionKwh: Number(invoice.consumptionKwh) || 0,
+          total: Number(invoice.total) || 0,
+          period: invoice.period,
+          distributor: invoice.distributor,
+          contractedDemandKw: Number(invoice.contractedDemandKw) || 0,
+          voltageGroup: invoice.voltageGroup,
+          tariffFlag: invoice.tariffFlag,
+          tariffModality: invoice.tariffModality,
+          fileKey: invoice.fileKey ?? null,
+          extractionSource: invoice.extractionSource,
+          selectedProposalId: selectedProposal?.id,
+          selectedProposal,
+          consentGranted: validatedLead.consentDataProcessing,
+          optInContact: validatedLead.optInContact
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.message || "Não foi possível registrar o diagnóstico no momento.");
+      }
+      setSubmission({
+        protocolId: String(data.id || `INT-${Date.now()}`),
+        emailDelivered: Boolean(data.emailDelivered)
+      });
+      handleSubmitted();
+      trackValidationEvent("pme_intake_submitted", assignPmeVariant(getValidationSessionId()), {
+        distributor: String(invoice.distributor || "desconhecida"),
+        voltageGroup: String(invoice.voltageGroup || "nao-informado"),
+        persisted: Boolean(data.persisted)
+      });
+    } catch (err: unknown) {
+      setSubmitError(err instanceof Error ? err.message : "Erro de conexão ao enviar o diagnóstico.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   // Novo diagnóstico (outra unidade): mantém o contato, zera a fatura.
   const handleRestart = () => {
     setSubmitted(false);
+    setSubmission(null);
+    setSelectedProposal(null);
     setResumedFromDraft(false);
     setInvoice(demoMode ? SAMPLE_INVOICE_A4 : EMPTY_INVOICE);
     setMaxStep(demoMode ? LAST_STEP : 0);
@@ -243,6 +293,7 @@ export default function DiagnosticoPage() {
     setResumedFromDraft(false);
     setLead(EMPTY_LEAD);
     setInvoice(EMPTY_INVOICE);
+    setSelectedProposal(null);
     setMaxStep(0);
     setCurrentStep(0);
     trackValidationEvent("diagnostico_draft_discarded", undefined, {});
@@ -250,7 +301,7 @@ export default function DiagnosticoPage() {
 
   const handleUseOwnInvoice = () => {
     setInvoice(EMPTY_INVOICE);
-    goToStep(1);
+    goToStep(0);
   };
 
   return (
@@ -328,56 +379,70 @@ export default function DiagnosticoPage() {
         <AnimatePresence mode="wait">
           {hydrated ? (
           <motion.div
-            key={currentStep}
+            key={submission ? "sucesso" : currentStep}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.25, ease: "easeInOut" }}
           >
-            {currentStep === 0 && (
-              <StepLeadTriage
-                key={demoMode ? "demo" : "live"}
-                initialLead={lead}
-                onComplete={handleLeadComplete}
-              />
-            )}
-
-            {currentStep === 1 && (
-              <StepInvoiceUpload
-                initialInvoice={invoice}
-                onBack={() => setCurrentStep(0)}
-                onComplete={handleInvoiceUploadComplete}
-              />
-            )}
-
-            {currentStep === 2 && (
-              <StepInvoiceReview
-                invoice={invoice}
-                onBack={() => setCurrentStep(1)}
-                onComplete={handleInvoiceReviewComplete}
-              />
-            )}
-
-            {currentStep === 3 && (
-              <StepTechnicalBaseline
-                invoice={invoice}
-                leadCity={lead.city}
-                leadState={lead.state}
-                onBack={() => setCurrentStep(2)}
-                onComplete={handleTechnicalBaselineComplete}
-              />
-            )}
-
-            {currentStep === 4 && (
-              <StepProposalsAllIn
+            {submission ? (
+              <DiagnosticSuccess
                 lead={lead}
-                invoice={invoice}
-                proposals={proposals}
-                onBack={() => setCurrentStep(3)}
+                protocolId={submission.protocolId}
+                emailDelivered={submission.emailDelivered}
                 onRestart={handleRestart}
-                onSubmitted={handleSubmitted}
-                onUseOwnInvoice={handleUseOwnInvoice}
               />
+            ) : (
+              <>
+                {currentStep === 0 && (
+                  <StepInvoiceUpload
+                    initialInvoice={invoice}
+                    onComplete={handleInvoiceUploadComplete}
+                  />
+                )}
+
+                {currentStep === 1 && (
+                  <StepInvoiceReview
+                    invoice={invoice}
+                    onBack={() => setCurrentStep(0)}
+                    onComplete={handleInvoiceReviewComplete}
+                  />
+                )}
+
+                {currentStep === 2 && (
+                  <StepTechnicalBaseline
+                    invoice={invoice}
+                    leadCity={lead.city}
+                    leadState={lead.state}
+                    onBack={() => setCurrentStep(1)}
+                    onComplete={handleTechnicalBaselineComplete}
+                  />
+                )}
+
+                {currentStep === 3 && (
+                  <StepProposalsAllIn
+                    invoice={invoice}
+                    proposals={proposals}
+                    initialSelectedId={selectedProposal?.id}
+                    onBack={() => setCurrentStep(2)}
+                    onContinue={handleProposalChosen}
+                    onUseOwnInvoice={handleUseOwnInvoice}
+                  />
+                )}
+
+                {currentStep === 4 && (
+                  <StepLeadTriage
+                    key={demoMode ? "demo" : "live"}
+                    initialLead={lead}
+                    isGroupB={isGroupB}
+                    selectedProposal={selectedProposal}
+                    isSubmitting={isSubmitting}
+                    errorMessage={submitError}
+                    onBack={() => setCurrentStep(3)}
+                    onComplete={(validatedLead) => void handleSubmitIntake(validatedLead)}
+                  />
+                )}
+              </>
             )}
           </motion.div>
           ) : null}

@@ -7,7 +7,7 @@ export const DIAGNOSTIC_DRAFT_KEY = "milet:diagnostico:rascunho";
 export const DIAGNOSTIC_DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const DRAFT_VERSION = 1;
 const LAST_STEP = 4;
-const INVOICE_UPLOAD_STEP = 1;
+const INVOICE_UPLOAD_STEP = 0;
 
 export interface DraftStorage {
   getItem(key: string): string | null;
