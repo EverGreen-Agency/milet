@@ -77,8 +77,8 @@ export function StepProposalsAllIn({
         </p>
       </div>
 
-      {/* Grid de Propostas Ranqueadas */}
-      <div className="space-y-4">
+      {/* Grid de Propostas Ranqueadas: grupo de opções (clique, Enter ou Espaço) */}
+      <div role="radiogroup" aria-label="Propostas comparadas pelo custo total" className="space-y-4">
         {rankedProposals.map((prop) => {
           const isSelected = prop.id === selectedProposalId;
           const annualSaving = prop.monthlySaving * 12;
@@ -87,17 +87,30 @@ export function StepProposalsAllIn({
             maximumFractionDigits: 1
           }).format(prop.savingPercent);
 
+          const selectProposal = () => {
+            if (isSelected) return;
+            setSelectedProposalId(prop.id);
+            trackValidationEvent("proposal_selected", undefined, {
+              proposalId: prop.id,
+              route: prop.route
+            });
+          };
+
           return (
             <div
               key={prop.id}
-              onClick={() => {
-                setSelectedProposalId(prop.id);
-                trackValidationEvent("proposal_selected", undefined, {
-                  proposalId: prop.id,
-                  route: prop.route
-                });
+              role="radio"
+              aria-checked={isSelected}
+              aria-label={`${prop.supplier}: ${formatCurrencyBRL(prop.total)} por mês`}
+              tabIndex={0}
+              onClick={selectProposal}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  selectProposal();
+                }
               }}
-              className={`p-6 rounded-2xl border transition-all duration-300 cursor-pointer relative space-y-4 ${
+              className={`p-6 rounded-2xl border transition-all duration-300 cursor-pointer relative space-y-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-milet-amber)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)] ${
                 isSelected
                   ? "bg-[var(--card)] border-[var(--color-milet-amber)] shadow-md ring-2 ring-[var(--color-milet-amber)]/40 milet-glow-amber scale-[1.005]"
                   : "bg-[var(--card)] border-[var(--border)] hover:border-[var(--color-milet-amber)]/40 hover:scale-[1.002]"
@@ -170,16 +183,16 @@ export function StepProposalsAllIn({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[var(--foreground)]/70 pt-1">
                 <span className="italic leading-relaxed">{prop.remuneration}</span>
                 <div className="shrink-0 flex items-center gap-2">
-                  <button
-                    type="button"
+                  <span
+                    aria-hidden="true"
                     className={`inline-flex items-center justify-center px-4 py-2 rounded-xl text-xs font-bold transition-all ${
                       isSelected
                         ? "bg-emerald-500 text-white shadow-xs"
-                        : "bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] hover:border-[var(--color-milet-amber)]"
+                        : "bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]"
                     }`}
                   >
-                    <span>{isSelected ? "Proposta Marcada ✓" : "Marcar Proposta"}</span>
-                  </button>
+                    {isSelected ? "Rota priorizada ✓" : "Priorizar esta rota"}
+                  </span>
                 </div>
               </div>
             </div>
