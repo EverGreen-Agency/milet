@@ -57,6 +57,17 @@ export async function POST(request: Request) {
       );
     }
 
+    // Faturas de exemplo servem só para conhecer o fluxo: nunca viram protocolo real.
+    if (String(body.extractionSource ?? "").startsWith("fixture")) {
+      return NextResponse.json(
+        {
+          code: "SAMPLE_INVOICE",
+          message: "Esta é uma fatura de exemplo. Envie a sua conta de luz para receber o diagnóstico."
+        },
+        { status: 400 }
+      );
+    }
+
     const invoice: InvoiceInput = {
       consumptionKwh: Number(body.consumptionKwh || body.kwh),
       total: Number(body.total),
@@ -161,7 +172,10 @@ export async function POST(request: Request) {
       voltageGroup: String(invoice.voltageGroup),
       period: invoice.period,
       selectedProposalId,
-      fileKey
+      fileKey,
+      portalUrl: leadEmail
+        ? `${new URL(request.url).origin}/login?email=${encodeURIComponent(leadEmail)}`
+        : undefined
     });
 
     if (persisted && (emailResult.teamNotified || emailResult.acknowledgementSent)) {

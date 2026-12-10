@@ -604,6 +604,65 @@ describe("Feature: Next.js Route Handlers", () => {
       expect(dbFailDemoRes.status).toBe(201);
       expect((await dbFailDemoRes.json()).persisted).toBe(false);
     });
+
+    it("Scenario: Reject sample invoices so demo data never becomes a real protocol", async () => {
+      // Given: A database is configured and the client sends the bundled sample invoice
+      process.env.DATABASE_URL = "postgresql://local:5432/milet";
+      const querySpy = vi.spyOn(postgresLib, "runPostgresQuery").mockResolvedValue({ rows: [], rowCount: 1 } as never);
+
+      // When: Handled by intakes route
+      const res = await intakesPost(
+        new Request("http://localhost/api/intakes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: "carlos@padaria.com.br",
+            consumptionKwh: 12480,
+            total: 10920,
+            period: "2026-08",
+            extractionSource: "fixture-pme-a4",
+            consentGranted: true,
+            optInContact: true
+          })
+        })
+      );
+
+      // Then: Status is 400 and nothing is written
+      expect(res.status).toBe(400);
+      expect((await res.json()).code).toBe("SAMPLE_INVOICE");
+      expect(querySpy).not.toHaveBeenCalled();
+    });
+
+    it("Scenario: Send the client acknowledgement with a link to follow the case in the portal", async () => {
+      // Given: Resend is configured
+      process.env.RESEND_API_KEY = "re_test";
+      process.env.RESEND_FROM = "contato@milet.com.br";
+      process.env.INTAKE_NOTIFICATION_TO = "time@milet.com.br";
+      const fetchSpy = vi.fn().mockResolvedValue({ ok: true });
+      globalThis.fetch = fetchSpy as unknown as typeof fetch;
+
+      // When: A real invoice is submitted
+      const res = await intakesPost(
+        new Request("https://milet.vercel.app/api/intakes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: "Ana@Empresa.com.br",
+            consumptionKwh: 5200,
+            total: 4300,
+            period: "2026-10",
+            extractionSource: "gemini-3.5-flash-lite",
+            consentGranted: true,
+            optInContact: true
+          })
+        })
+      );
+
+      // Then: The acknowledgement points to the login page with the e-mail prefilled
+      expect(res.status).toBe(201);
+      const ackBody = JSON.parse(fetchSpy.mock.calls[1]![1].body);
+      expect(ackBody.html).toContain("https://milet.vercel.app/login?email=ana%40empresa.com.br");
+    });
   });
 
   describe("Rule: Portal Session API", () => {

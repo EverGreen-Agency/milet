@@ -115,6 +115,31 @@ describe("resend-mailer", () => {
     });
   });
 
+  it("links the client acknowledgement to the portal only when a portal URL is given", async () => {
+    const cfg = loadResendConfig({
+      RESEND_API_KEY: "re_123",
+      RESEND_FROM: "contato@milet.com.br",
+      INTAKE_NOTIFICATION_TO: "time@milet.com.br"
+    })!;
+    const ackHtml = async (payload: IntakeNotificationPayload) => {
+      const spy = vi.fn().mockResolvedValue({ ok: true });
+      await dispatchIntakeEmails(payload, cfg, spy as unknown as typeof fetch);
+      return String(JSON.parse(spy.mock.calls[1]![1].body).html);
+    };
+
+    const withPortal = await ackHtml({
+      ...SAMPLE_INTAKE,
+      portalUrl: "https://milet.vercel.app/login?email=carlos%40empresa.com.br&origem=\"x\""
+    });
+    expect(withPortal).toContain(
+      'href="https://milet.vercel.app/login?email=carlos%40empresa.com.br&amp;origem=&quot;x&quot;"'
+    );
+    expect(withPortal).toContain("Acompanhar meu diagnóstico");
+
+    const withoutPortal = await ackHtml(SAMPLE_INTAKE);
+    expect(withoutPortal).not.toContain("Acompanhar meu diagnóstico");
+  });
+
   it("sends portal Magic Link emails and fails safely when unconfigured or offline", async () => {
     expect(
       await sendPortalMagicLinkEmail(

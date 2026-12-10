@@ -23,6 +23,8 @@ export interface IntakeNotificationPayload {
   period: string;
   selectedProposalId?: string;
   fileKey?: string | null;
+  /** Página de login com o e-mail preenchido, para o cliente acompanhar o caso no portal. */
+  portalUrl?: string;
 }
 
 export interface EmailDispatchResult {
@@ -133,6 +135,12 @@ function buildClientAckHtml(input: IntakeNotificationPayload): string {
     <p>Olá, ${greeting}.</p>
     <p>Seu protocolo oficial é <strong>${escapeHtml(input.protocolId)}</strong> para a unidade na concessionária <strong>${escapeHtml(input.distributor)}</strong> (${escapeHtml(String(input.consumptionKwh))} kWh/mês).</p>
     <p>Nossa equipe técnica independente analisará os dados e entrará em contato para apresentar os próximos passos sem compromisso nem spread oculto.</p>
+    ${
+      input.portalUrl
+        ? `<p>Você pode acompanhar o andamento e comparar as propostas no portal Milet. Use este mesmo e-mail para receber o link de acesso:</p>
+    <p><a href="${escapeHtml(input.portalUrl)}">Acompanhar meu diagnóstico</a></p>`
+        : ""
+    }
     <p style="font-size:12px;color:#666;">Este e-mail confirma o recebimento da sua solicitação e não constitui proposta comercial vinculante.</p>
   `;
 }
