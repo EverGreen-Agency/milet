@@ -63,8 +63,10 @@ export default function PortalLoginPage() {
   const [selectedEmail, setSelectedEmail] = useState<string>(PROFILE_CARDS[0]!.email);
   const [magicEmail, setMagicEmail] = useState<string>("");
   const [nextPath, setNextPath] = useState<string | null>(null);
-  const [demoAuthEnabled, setDemoAuthEnabled] = useState<boolean>(true);
+  const [demoAuthEnabled, setDemoAuthEnabled] = useState<boolean>(false);
   const [magicLinkEnabled, setMagicLinkEnabled] = useState<boolean>(false);
+  const [modesLoaded, setModesLoaded] = useState<boolean>(false);
+  const [verifyingToken, setVerifyingToken] = useState<boolean>(false);
   const [magicNotice, setMagicNotice] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -76,9 +78,16 @@ export default function PortalLoginPage() {
       setNextPath(nextParam);
     }
 
+    // Vindo do diagnóstico ou do e-mail de confirmação: e-mail já preenchido para o Magic Link.
+    const emailParam = params.get("email");
+    if (emailParam && emailParam.includes("@")) {
+      setMagicEmail(emailParam.trim().slice(0, 200));
+    }
+
     const magicToken = params.get("token");
     if (magicToken) {
       setIsSubmitting(true);
+      setVerifyingToken(true);
       fetch("/api/portal/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -92,8 +101,8 @@ export default function PortalLoginPage() {
         .catch((err: unknown) => {
           setErrorMessage(err instanceof Error ? err.message : "Erro ao validar link de acesso.");
           setIsSubmitting(false);
+          setVerifyingToken(false);
         });
-      return;
     }
 
     fetch("/api/portal/session")
@@ -106,8 +115,12 @@ export default function PortalLoginPage() {
           setMagicLinkEnabled(data.magicLinkEnabled);
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setModesLoaded(true));
   }, []);
+
+  // Produção: só o acesso por e-mail do cliente; perfis de demonstração ficam fora da tela.
+  const clientMode = modesLoaded && magicLinkEnabled && !demoAuthEnabled;
 
   const handleRequestMagicLink = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -162,6 +175,16 @@ export default function PortalLoginPage() {
       <Navbar />
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
+        {clientMode ? (
+          <div className="space-y-3 max-w-xl">
+            <h1 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight">
+              Acompanhe seu diagnóstico
+            </h1>
+            <p className="text-sm text-[var(--foreground)]/75 leading-relaxed">
+              Informe o e-mail usado no diagnóstico. Enviamos um link de acesso único, sem senha, para você ver o andamento e comparar as propostas.
+            </p>
+          </div>
+        ) : (
         <div className="space-y-3 max-w-2xl">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--color-milet-amber)]/10 border border-[var(--color-milet-amber)]/30 text-xs font-semibold text-[var(--color-milet-amber-dark)] dark:text-[var(--color-milet-amber-light)]">
             <img
@@ -178,24 +201,36 @@ export default function PortalLoginPage() {
             Acesso protegido por sessão assinada em cookie <code className="font-mono text-xs px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)]">HttpOnly</code> (HMAC-SHA256) e middleware RBAC por papel. Estrutura pronta para integração OIDC/SSO e MFA em produção.
           </p>
         </div>
+        )}
+
+        {verifyingToken ? (
+          <div className="p-4 rounded-xl bg-[var(--card)] border border-[var(--color-milet-amber)]/40 text-sm font-medium flex items-center gap-2.5">
+            <span className="w-2 h-2 rounded-full bg-[var(--color-milet-amber)] animate-pulse" />
+            <span>Validando seu link de acesso…</span>
+          </div>
+        ) : null}
 
         {magicLinkEnabled ? (
           <form
             onSubmit={handleRequestMagicLink}
-            className="p-6 rounded-2xl bg-[var(--card)] border border-[var(--color-milet-amber)]/40 space-y-4"
+            className={`p-6 rounded-2xl bg-[var(--card)] border border-[var(--color-milet-amber)]/40 space-y-4 ${clientMode ? "max-w-xl" : ""}`}
           >
-            <div className="space-y-1">
-              <h2 className="font-serif text-lg font-bold">Entrar com Magic Link (E-mail Corporativo)</h2>
-              <p className="text-xs text-[var(--foreground)]/70">
-                Se você já enviou um diagnóstico ou foi convidado pelo administrador, informe seu e-mail para receber um link único de acesso.
-              </p>
-            </div>
+            {clientMode ? null : (
+              <div className="space-y-1">
+                <h2 className="font-serif text-lg font-bold">Entrar com Magic Link (E-mail Corporativo)</h2>
+                <p className="text-xs text-[var(--foreground)]/70">
+                  Se você já enviou um diagnóstico ou foi convidado pelo administrador, informe seu e-mail para receber um link único de acesso.
+                </p>
+              </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 items-end">
               <input
                 type="email"
                 value={magicEmail}
                 onChange={(e) => setMagicEmail(e.target.value)}
                 placeholder="voce@suaempresa.com.br"
+                aria-label="E-mail usado no diagnóstico"
+                autoComplete="email"
                 required
                 className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--background)] border border-[var(--border-strong)] font-mono text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-milet-amber)]/40"
               />
@@ -213,10 +248,27 @@ export default function PortalLoginPage() {
                 {magicNotice}
               </div>
             ) : null}
+            {clientMode && errorMessage ? (
+              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 text-xs font-medium flex items-center gap-2">
+                <Warning weight="fill" className="w-4 h-4 shrink-0" />
+                <span>{errorMessage}</span>
+              </div>
+            ) : null}
+            {clientMode ? (
+              <p className="text-xs text-[var(--foreground)]/65 pt-1">
+                Ainda não analisou sua conta?{" "}
+                <Link
+                  href="/diagnostico"
+                  className="font-semibold text-[var(--color-milet-amber-dark)] dark:text-[var(--color-milet-amber-light)] hover:underline"
+                >
+                  Fazer o diagnóstico
+                </Link>
+              </p>
+            ) : null}
           </form>
         ) : null}
 
-        {!demoAuthEnabled ? (
+        {modesLoaded && !demoAuthEnabled && !magicLinkEnabled ? (
           <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs flex items-center gap-2.5 text-rose-700 dark:text-rose-300">
             <Lock weight="fill" className="w-4 h-4 shrink-0" />
             <span>
@@ -234,6 +286,8 @@ export default function PortalLoginPage() {
           </div>
         ) : null}
 
+        {demoAuthEnabled ? (
+        <>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {PROFILE_CARDS.map((card) => {
             const Icon = card.icon;
@@ -323,6 +377,8 @@ export default function PortalLoginPage() {
             </Link>
           </div>
         </form>
+        </>
+        ) : null}
       </main>
     </div>
   );
