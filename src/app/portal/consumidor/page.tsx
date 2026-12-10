@@ -8,10 +8,12 @@ import {
   CheckCircle,
   Eye,
   EyeSlash,
+  FileArrowUp,
   Lightning,
   ShieldCheck
 } from "@phosphor-icons/react";
 import { formatCurrencyBRL } from "@/domain/energy-engine";
+import { describeCaseProgress } from "@/domain/case-progress";
 import {
   getFioBPercentage,
   maskLeadForSupplier,
@@ -86,6 +88,10 @@ export default function ConsumerPortalPage() {
   const [selectedOfferId, setSelectedOfferId] = useState<string>("off-acl-alvorada");
   const [proposalFeedback, setProposalFeedback] = useState<string | null>(null);
   const [dataSource, setDataSource] = useState<"loading" | "postgres" | "demo_memory">("loading");
+  // Conta real sem diagnóstico enviado: nunca mostrar o caso de demonstração como se fosse dela.
+  const [hasCase, setHasCase] = useState<boolean>(true);
+  const [caseStage, setCaseStage] = useState<string | null>(null);
+  const [protocolId, setProtocolId] = useState<string | null>(null);
 
   useEffect(() => {
     fetch("/api/portal/data")
@@ -95,7 +101,10 @@ export default function ConsumerPortalPage() {
           setDataSource("postgres");
           const first = payload.data.intakes?.[0];
           const baselineTotal = first ? Number(first.total_brl || 0) : BASE_CASE.baselineTotalBrl;
+          setHasCase(Boolean(first));
           if (first) {
+            setCaseStage(first.stage ? String(first.stage) : null);
+            setProtocolId(first.protocol_id ? String(first.protocol_id) : null);
             setCaseData({
               id: String(first.id),
               tenantId: payload.tenantId,
@@ -199,7 +208,7 @@ export default function ConsumerPortalPage() {
         })
       }).catch(() => null);
       if (res?.ok) {
-        setProposalFeedback("Escolha registrada no PostgreSQL e auditada para o backoffice Milet.");
+        setProposalFeedback("Escolha registrada. A equipe Milet já foi avisada.");
         return;
       }
     }
@@ -218,6 +227,30 @@ export default function ConsumerPortalPage() {
 
   const fioB2026 = Math.round(getFioBPercentage(2026) * 100);
   const bestMatch = matches[0];
+  const progress = describeCaseProgress(caseStage);
+
+  if (dataSource === "postgres" && !hasCase) {
+    return (
+      <div className="max-w-xl mx-auto py-10 text-center space-y-5">
+        <div className="w-14 h-14 mx-auto rounded-2xl bg-[var(--color-milet-amber)]/10 border border-[var(--color-milet-amber)]/25 flex items-center justify-center text-[var(--color-milet-amber-dark)] dark:text-[var(--color-milet-amber-light)]">
+          <FileArrowUp weight="duotone" className="w-7 h-7" />
+        </div>
+        <div className="space-y-2">
+          <h1 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight">Você ainda não enviou uma conta de luz</h1>
+          <p className="text-sm text-[var(--foreground)]/70 leading-relaxed">
+            Envie a fatura (ou digite os valores) para ver a economia possível. O diagnóstico aparece aqui assim que for registrado.
+          </p>
+        </div>
+        <Link
+          href="/diagnostico"
+          className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold text-white milet-amber-gradient shadow-sm hover:brightness-105 active:scale-98 transition-all"
+        >
+          <span>Analisar minha conta</span>
+          <ArrowRight weight="bold" className="w-4 h-4" />
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8">
@@ -227,7 +260,7 @@ export default function ConsumerPortalPage() {
             <Buildings weight="duotone" className="w-4 h-4" />
             <span>Portal do Consumidor PME</span>
             <span className="font-mono text-[10px] px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)]/75">
-              {dataSource === "postgres" ? "PostgreSQL Live" : dataSource === "loading" ? "Sincronizando..." : "Modo Demo Local"}
+              {dataSource === "postgres" ? "Seus dados" : dataSource === "loading" ? "Carregando…" : "Demonstração"}
             </span>
           </div>
           <h1 className="font-serif text-3xl font-bold tracking-tight">
@@ -240,38 +273,78 @@ export default function ConsumerPortalPage() {
 
         <Link
           href="/diagnostico"
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white milet-amber-gradient shadow-sm hover:brightness-105 transition-all"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-[var(--foreground)] bg-[var(--card)] border border-[var(--border-strong)] hover:border-[var(--color-milet-amber)] transition-all"
         >
-          <span>Nova Análise de Fatura</span>
+          <span>Analisar outra conta</span>
           <ArrowRight weight="bold" className="w-4 h-4" />
         </Link>
       </div>
 
+      <section aria-label="Andamento do seu caso" className="p-6 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-serif text-xl font-bold">Andamento do seu caso</h2>
+          {protocolId ? (
+            <span className="font-mono text-[11px] text-[var(--foreground)]/60">Protocolo {protocolId}</span>
+          ) : null}
+        </div>
+        <ol className="grid grid-cols-1 md:grid-cols-5 gap-3">
+          {progress.map((step, index) => (
+            <li
+              key={step.stage}
+              aria-current={step.state === "current" ? "step" : undefined}
+              className={`p-3.5 rounded-xl border space-y-1.5 ${
+                step.state === "current"
+                  ? "bg-[var(--background)] border-[var(--color-milet-amber)] ring-1 ring-[var(--color-milet-amber)]/25"
+                  : step.state === "done"
+                    ? "bg-[var(--background)] border-[var(--border)]"
+                    : "bg-transparent border-dashed border-[var(--border)] opacity-70"
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <span
+                  className={`flex items-center justify-center w-5 h-5 shrink-0 rounded-full text-[10px] font-bold ${
+                    step.state === "done"
+                      ? "bg-emerald-500 text-white"
+                      : step.state === "current"
+                        ? "milet-amber-gradient text-white"
+                        : "bg-[var(--border)] text-[var(--foreground)]/55"
+                  }`}
+                >
+                  {step.state === "done" ? <CheckCircle weight="bold" className="w-3 h-3" /> : index + 1}
+                </span>
+                <span className="text-xs font-semibold text-[var(--foreground)]">{step.title}</span>
+              </div>
+              <p className="text-[11px] leading-relaxed text-[var(--foreground)]/65">{step.detail}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="p-5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-1">
-          <div className="text-xs text-[var(--foreground)]/65">Fatura Atual (Cativo)</div>
+          <div className="text-xs text-[var(--foreground)]/65">Sua conta hoje</div>
           <div className="text-2xl font-bold font-mono">
             {formatCurrencyBRL(activeCase.baselineTotalBrl)}
           </div>
-          <div className="text-xs text-[var(--foreground)]/60">Base regulada para equalização</div>
+          <div className="text-xs text-[var(--foreground)]/60">Valor da fatura enviada</div>
         </div>
 
         <div className="p-5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-1">
-          <div className="text-xs text-[var(--foreground)]/65">Melhor Rota Calculada</div>
+          <div className="text-xs text-[var(--foreground)]/65">Melhor economia encontrada</div>
           <div className="text-2xl font-bold font-mono text-emerald-600">
             {bestMatch ? `${formatCurrencyBRL(bestMatch.monthlySavingBrl)}/mês` : "—"}
           </div>
           <div className="text-xs text-[var(--foreground)]/60">
-            {bestMatch ? `${bestMatch.savingPercent}% de economia líquida All-In` : "Sem ofertas"}
+            {bestMatch ? `${bestMatch.savingPercent}% a menos no custo total` : "Aguardando propostas"}
           </div>
         </div>
 
         <div className="p-5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-1">
-          <div className="text-xs text-[var(--foreground)]/65">Transição Lei 14.300 (2026)</div>
+          <div className="text-xs text-[var(--foreground)]/65">Fio B em 2026 (Lei 14.300)</div>
           <div className="text-2xl font-bold font-mono text-[var(--color-milet-amber-dark)] dark:text-[var(--color-milet-amber-light)]">
-            {fioB2026}% Fio B
+            {fioB2026}%
           </div>
-          <div className="text-xs text-[var(--foreground)]/60">Já descontado nas propostas GD</div>
+          <div className="text-xs text-[var(--foreground)]/60">Parte da rede que a geração compartilhada paga; já incluída nas propostas</div>
         </div>
       </div>
 
@@ -279,15 +352,15 @@ export default function ConsumerPortalPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-serif text-xl font-bold">
-              Equalização All-In (Taxa Milet Explícita)
+              Propostas pelo custo total
             </h2>
             <p className="text-xs text-[var(--foreground)]/70">
-              Custo integral mensal incluindo energia, fio residual da distribuidora, tributos e fee fixo da Milet.
+              Energia, rede da distribuidora, tributos e a taxa da Milet somados, mês a mês.
             </p>
           </div>
           <span className="inline-flex items-center gap-1.5 text-xs font-mono px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
             <Lightning weight="fill" className="w-3.5 h-3.5" />
-            <span>Motor determinístico ADR-008</span>
+            <span>Cálculo auditável</span>
           </span>
         </div>
 
@@ -301,7 +374,7 @@ export default function ConsumerPortalPage() {
         <div className="space-y-3">
           {matches.length === 0 ? (
             <div className="p-5 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--background)] text-xs text-[var(--foreground)]/70">
-              Nenhuma cotação ou lastro GD publicado para sua distribuidora até o momento. Assim que uma comercializadora ou usina responder ao protocolo, as opções aparecem aqui lado a lado.
+              Ainda não chegaram propostas para a sua unidade. Assim que uma comercializadora ou usina responder, as opções aparecem aqui lado a lado, já com o custo total.
             </div>
           ) : (
             matches.map((item) => {
@@ -326,7 +399,7 @@ export default function ConsumerPortalPage() {
                       </span>
                     </div>
                     <div className="text-xs text-[var(--foreground)]/70 flex flex-wrap gap-3">
-                      <span>Taxa Milet explícita: {formatCurrencyBRL(item.miletFeeMonthlyBrl)}/mês</span>
+                      <span>Taxa Milet: {formatCurrencyBRL(item.miletFeeMonthlyBrl)}/mês</span>
                       <span>Fio B aplicado: {Math.round(item.fioBShareApplied * 100)}%</span>
                     </div>
                   </div>
@@ -355,7 +428,7 @@ export default function ConsumerPortalPage() {
                           <span>Selecionada</span>
                         </span>
                       ) : (
-                        <span>Priorizar Rota</span>
+                        <span>Priorizar rota</span>
                       )}
                     </button>
                   </div>
@@ -371,7 +444,7 @@ export default function ConsumerPortalPage() {
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-sm font-bold">
               <ShieldCheck weight="fill" className="w-4 h-4 text-emerald-500" />
-              <span>Privacidade e Consentimento LGPD na Mesa B2B</span>
+              <span>Quem pode ver seus dados</span>
             </div>
             <p className="text-xs text-[var(--foreground)]/70">
               Comercializadoras e usinas só visualizam sua razão social e CNPJ após autorização expressa.
