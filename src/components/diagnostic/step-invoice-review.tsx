@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowLeft, ArrowRight, Receipt, CheckCircle, Lightning, IdentificationCard, ShieldCheck } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowRight, Receipt, CheckCircle, IdentificationCard, PencilSimpleLine, PlayCircle } from "@phosphor-icons/react";
 import { validateInvoice, formatCurrencyBRL, type InvoiceValidationErrors } from "@/domain/energy-engine";
 import { trackValidationEvent } from "@/lib/experiment-tracking";
 import type { InvoiceExtractedData } from "./step-invoice-upload";
@@ -12,9 +12,17 @@ interface StepInvoiceReviewProps {
   onComplete: (validatedInvoice: InvoiceExtractedData) => void;
 }
 
+function describeSource(source: string | undefined): "sample" | "manual" | "ocr" {
+  if (source?.startsWith("fixture")) return "sample";
+  if (!source || source.startsWith("manual")) return "manual";
+  return "ocr";
+}
+
 export function StepInvoiceReview({ invoice: initialInvoice, onBack, onComplete }: StepInvoiceReviewProps) {
   const [invoice, setInvoice] = useState<InvoiceExtractedData>(initialInvoice);
   const [errors, setErrors] = useState<InvoiceValidationErrors>({});
+  const source = describeSource(initialInvoice.extractionSource);
+  const isGroupB = String(invoice.voltageGroup ?? "").toUpperCase().startsWith("B");
 
   const handleFieldChange = (field: keyof InvoiceExtractedData, value: any) => {
     const updated = { ...invoice, [field]: value };
@@ -68,10 +76,12 @@ export function StepInvoiceReview({ invoice: initialInvoice, onBack, onComplete 
           </span>
         </div>
         <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[var(--foreground)]">
-          Conferir dados da unidade
+          {source === "manual" ? "Digite os valores da sua conta" : "Conferir dados da unidade"}
         </h2>
         <p className="text-sm text-[var(--foreground)]/70 max-w-2xl leading-relaxed">
-          O Milet estruturou os dados da sua fatura em um documento neutro e verificável. Confira os valores antes de avançar para a análise regulatória.
+          {source === "manual"
+            ? "Estão na primeira página da fatura: valor total, consumo do mês em kWh e mês de referência. Os demais campos são opcionais."
+            : "O Milet estruturou os dados da sua fatura em um documento neutro e verificável. Confira os valores antes de avançar para a análise regulatória."}
         </p>
       </div>
 
@@ -85,7 +95,7 @@ export function StepInvoiceReview({ invoice: initialInvoice, onBack, onComplete 
             </h3>
           </div>
           <span className="text-xs font-mono px-2.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]/70">
-            {invoice.fileName || "Fatura Digitalizada"}
+            {invoice.fileName || (source === "manual" ? "Digitado por você" : "Fatura digitalizada")}
           </span>
         </div>
 
@@ -93,13 +103,25 @@ export function StepInvoiceReview({ invoice: initialInvoice, onBack, onComplete 
           <div className="p-4 rounded-xl bg-[var(--background)] border border-[var(--border)]">
             <span className="text-xs text-[var(--foreground)]/60 block">1. Consumo Faturado</span>
             <div className="font-serif font-bold text-2xl sm:text-3xl text-[var(--foreground)] mt-1">
-              {Number(invoice.consumptionKwh || 0).toLocaleString("pt-BR")}
+              {invoice.consumptionKwh ? Number(invoice.consumptionKwh).toLocaleString("pt-BR") : "—"}
               <span className="text-xs font-sans font-normal text-[var(--foreground)]/60 ml-1">kWh/mês</span>
             </div>
-            <span className="text-[11px] text-emerald-600 font-medium flex items-center gap-1 mt-1">
-              <CheckCircle weight="fill" className="w-3.5 h-3.5" />
-              Leitura verificada por IA
-            </span>
+            {source === "ocr" ? (
+              <span className="text-[11px] text-emerald-600 font-medium flex items-center gap-1 mt-1">
+                <CheckCircle weight="fill" className="w-3.5 h-3.5" />
+                Lido da fatura por IA · confira
+              </span>
+            ) : source === "sample" ? (
+              <span className="text-[11px] text-[var(--color-milet-amber-dark)] dark:text-[var(--color-milet-amber-light)] font-medium flex items-center gap-1 mt-1">
+                <PlayCircle weight="fill" className="w-3.5 h-3.5" />
+                Exemplo de demonstração
+              </span>
+            ) : (
+              <span className="text-[11px] text-[var(--foreground)]/60 font-medium flex items-center gap-1 mt-1">
+                <PencilSimpleLine weight="bold" className="w-3.5 h-3.5" />
+                Informado por você
+              </span>
+            )}
           </div>
 
           <div className="p-4 rounded-xl bg-[var(--background)] border border-[var(--border)]">
@@ -109,17 +131,21 @@ export function StepInvoiceReview({ invoice: initialInvoice, onBack, onComplete 
               <span className="text-xs font-sans font-normal text-[var(--foreground)]/60 ml-1">kW</span>
             </div>
             <span className="text-[11px] text-[var(--foreground)]/60 font-medium block mt-1">
-              Modalidade {invoice.tariffModality || "Horossazonal Verde"}
+              {invoice.tariffModality
+                ? `Modalidade ${invoice.tariffModality}`
+                : isGroupB
+                  ? "Baixa tensão não contrata demanda"
+                  : "Modalidade não informada"}
             </span>
           </div>
 
           <div className="p-4 rounded-xl bg-[var(--background)] border border-[var(--border)]">
             <span className="text-xs text-[var(--foreground)]/60 block">3. Distribuidora Concessionária</span>
             <div className="font-serif font-bold text-2xl sm:text-3xl text-[var(--foreground)] mt-1 truncate">
-              {invoice.distributor || "Cemig"}
+              {invoice.distributor || "—"}
             </div>
             <span className="text-[11px] text-[var(--foreground)]/60 font-medium block mt-1">
-              Tensão {invoice.voltageGroup || "A4 (Média Tensão)"}
+              {invoice.voltageGroup ? `Grupo ${invoice.voltageGroup}` : "Grupo não informado"}
             </span>
           </div>
         </div>
@@ -133,7 +159,7 @@ export function StepInvoiceReview({ invoice: initialInvoice, onBack, onComplete 
             <span>Métricas e Ajuste Fino</span>
           </h3>
           <span className="text-xs font-mono text-[var(--foreground)]/60">
-            Total Informado: {formatCurrencyBRL(invoice.total || 0)}
+            Total Informado: {invoice.total ? formatCurrencyBRL(invoice.total) : "—"}
           </span>
         </div>
 
@@ -154,11 +180,11 @@ export function StepInvoiceReview({ invoice: initialInvoice, onBack, onComplete 
 
           <div>
             <label htmlFor="rev-period" className="block text-xs font-semibold text-[var(--foreground)]/80 mb-1">
-              Período de Referência *
+              Mês de Referência *
             </label>
             <input
               id="rev-period"
-              type="text"
+              type="month"
               value={invoice.period}
               onChange={(e) => handleFieldChange("period", e.target.value)}
               className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-[var(--background)] focus:outline-none ${

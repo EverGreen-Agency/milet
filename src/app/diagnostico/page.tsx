@@ -13,7 +13,13 @@ import { StepTechnicalBaseline } from "@/components/diagnostic/step-technical-ba
 import { StepProposalsAllIn } from "@/components/diagnostic/step-proposals-allin";
 import { buildDynamicProposalsForInvoice } from "@/domain/energy-engine";
 import { trackValidationEvent } from "@/lib/experiment-tracking";
-import { VideoCamera, EyeSlash } from "@phosphor-icons/react";
+import {
+  clearDiagnosticDraft,
+  loadDiagnosticDraft,
+  saveDiagnosticDraft,
+  type DraftStorage
+} from "@/lib/diagnostic-draft";
+import { VideoCamera, EyeSlash, ArrowCounterClockwise } from "@phosphor-icons/react";
 
 // Deixas do bloco 05 do roteiro (supernova/pitch/roteiro.md). Só aparecem em /diagnostico?demo=1.
 const PITCH_CUES: readonly { shot: string; time: string; cue: string }[] = [
@@ -55,41 +61,99 @@ const DEMO_LEAD: LeadData = {
   optInContact: true
 };
 
+// Fatura vazia: o diagnóstico real só avança com a conta do usuário (enviada ou digitada).
+const EMPTY_INVOICE: InvoiceExtractedData = {
+  period: "",
+  consumptionKwh: 0,
+  total: 0,
+  contractedDemandKw: 0
+};
+
+// Exemplos de demonstração (extractionSource "fixture-*"): nunca viram protocolo real.
+const SAMPLE_INVOICE_A4: InvoiceExtractedData = {
+  distributor: "Cemig",
+  period: "2026-08",
+  consumptionKwh: 12480,
+  total: 10920,
+  contractedDemandKw: 75,
+  voltageGroup: "A4",
+  tariffFlag: "Amarela",
+  fileName: "fatura-sintetica-padaria-agosto-2026.pdf",
+  extractionSource: "fixture-pme-a4",
+  confidenceScore: 0.98
+};
+
+const SAMPLE_INVOICE_B1: InvoiceExtractedData = {
+  distributor: "Light",
+  period: "2026-08",
+  consumptionKwh: 1450,
+  total: 1580,
+  contractedDemandKw: 0,
+  voltageGroup: "B1",
+  tariffFlag: "Amarela",
+  fileName: "fatura-residencial-light-agosto-2026.pdf",
+  extractionSource: "fixture-home-b1",
+  confidenceScore: 0.97
+};
+
+const LAST_STEP = 4;
+
+function browserStorage(): DraftStorage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
 export default function DiagnosticoPage() {
   const [currentStep, setCurrentStep] = useState<number>(0);
+  const [maxStep, setMaxStep] = useState<number>(0);
   const [demoMode, setDemoMode] = useState<boolean>(false);
   const [showPitchBar, setShowPitchBar] = useState<boolean>(false);
   const [lead, setLead] = useState<LeadData>(EMPTY_LEAD);
+  const [invoice, setInvoice] = useState<InvoiceExtractedData>(EMPTY_INVOICE);
+  const [hydrated, setHydrated] = useState<boolean>(false);
+  const [submitted, setSubmitted] = useState<boolean>(false);
+  const [resumedFromDraft, setResumedFromDraft] = useState<boolean>(false);
 
   // /diagnostico?demo=1 liga o modo de gravação; ?perfil=grupo-b pré-seleciona baixa tensão.
+  // Fora do modo demo, retoma o rascunho salvo neste navegador (se houver).
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.has("demo")) {
       setDemoMode(true);
       setShowPitchBar(true);
       setLead(DEMO_LEAD);
+      setInvoice(SAMPLE_INVOICE_A4);
+      setMaxStep(LAST_STEP);
+      setHydrated(true);
       return;
     }
-    if (params.get("perfil") === "grupo-b") {
+
+    const draft = loadDiagnosticDraft<Partial<LeadData>, InvoiceExtractedData>(browserStorage());
+    if (draft && draft.step > 0) {
+      setLead({ ...EMPTY_LEAD, ...draft.lead });
+      if (draft.invoice) setInvoice(draft.invoice);
+      setCurrentStep(draft.step);
+      setMaxStep(draft.maxStep);
+      setResumedFromDraft(true);
+      trackValidationEvent("diagnostico_draft_resumed", undefined, { step: draft.step + 1 });
+    } else if (params.get("perfil") === "grupo-b") {
       setLead((prev) => ({
         ...prev,
         profile: "home",
         objective: "Avaliar desconto em geração compartilhada (GD) e dimensionamento solar próprio para Grupo B."
       }));
-      setInvoice({
-        distributor: "Light",
-        period: "2026-08",
-        consumptionKwh: 1450,
-        total: 1580,
-        contractedDemandKw: 0,
-        voltageGroup: "B1",
-        tariffFlag: "Amarela",
-        fileName: "fatura-residencial-light-agosto-2026.pdf",
-        extractionSource: "fixture-home-b1",
-        confidenceScore: 0.97
-      });
     }
+    setHydrated(true);
   }, []);
+
+  // Salva o progresso a cada etapa (nunca no modo demo nem depois do envio).
+  useEffect(() => {
+    if (!hydrated || demoMode || submitted) return;
+    saveDiagnosticDraft(browserStorage(), { step: currentStep, maxStep, lead, invoice });
+  }, [hydrated, demoMode, submitted, currentStep, maxStep, lead, invoice]);
 
   useEffect(() => {
     trackValidationEvent("diagnostico_step_viewed", undefined, {
@@ -98,18 +162,11 @@ export default function DiagnosticoPage() {
     });
   }, [currentStep, demoMode]);
 
-  const [invoice, setInvoice] = useState<InvoiceExtractedData>({
-    distributor: "Cemig",
-    period: "2026-08",
-    consumptionKwh: 12480,
-    total: 10920,
-    contractedDemandKw: 75,
-    voltageGroup: "A4",
-    tariffFlag: "Amarela",
-    fileName: "fatura-sintetica-padaria-agosto-2026.pdf",
-    extractionSource: "fixture-pme-a4",
-    confidenceScore: 0.98
-  });
+  const goToStep = (step: number) => {
+    setCurrentStep(step);
+    setMaxStep((prev) => Math.max(prev, step));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   const proposals = useMemo(() => buildDynamicProposalsForInvoice(invoice), [invoice]);
 
@@ -129,7 +186,7 @@ export default function DiagnosticoPage() {
       else if (e.key === "4") setCurrentStep(3);
       else if (e.key === "5") setCurrentStep(4);
       else if (e.key === "h" || e.key === "H") setShowPitchBar((prev) => !prev);
-      else if (e.key === "ArrowRight") setCurrentStep((prev) => Math.min(4, prev + 1));
+      else if (e.key === "ArrowRight") setCurrentStep((prev) => Math.min(LAST_STEP, prev + 1));
       else if (e.key === "ArrowLeft") setCurrentStep((prev) => Math.max(0, prev - 1));
     };
 
@@ -140,60 +197,60 @@ export default function DiagnosticoPage() {
   const handleLeadComplete = (validatedLead: LeadData) => {
     setLead(validatedLead);
     setInvoice((prev) => {
-      if (validatedLead.profile === "home" && prev.extractionSource === "fixture-pme-a4") {
-        return {
-          distributor: validatedLead.distributor || "Light",
-          period: "2026-08",
-          consumptionKwh: 1450,
-          total: 1580,
-          contractedDemandKw: 0,
-          voltageGroup: "B1",
-          tariffFlag: "Amarela",
-          fileName: "fatura-residencial-light-agosto-2026.pdf",
-          extractionSource: "fixture-home-b1",
-          confidenceScore: 0.97
-        };
-      }
-      if (validatedLead.profile === "company" && prev.extractionSource === "fixture-home-b1") {
-        return {
-          distributor: validatedLead.distributor || "Cemig",
-          period: "2026-08",
-          consumptionKwh: 12480,
-          total: 10920,
-          contractedDemandKw: 75,
-          voltageGroup: "A4",
-          tariffFlag: "Amarela",
-          fileName: "fatura-sintetica-padaria-agosto-2026.pdf",
-          extractionSource: "fixture-pme-a4",
-          confidenceScore: 0.98
-        };
-      }
+      // Só o exemplo de demonstração acompanha a troca de perfil; fatura real nunca é substituída.
+      if (validatedLead.profile === "home" && prev.extractionSource === "fixture-pme-a4") return SAMPLE_INVOICE_B1;
+      if (validatedLead.profile === "company" && prev.extractionSource === "fixture-home-b1") return SAMPLE_INVOICE_A4;
       return validatedLead.distributor ? { ...prev, distributor: validatedLead.distributor } : prev;
     });
-    setCurrentStep(1);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    goToStep(1);
   };
 
   const handleInvoiceUploadComplete = (extractedInvoice: InvoiceExtractedData) => {
-    setInvoice(extractedInvoice);
-    setCurrentStep(2);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    // Sem grupo lido da fatura (digitação manual), parte do perfil escolhido na etapa 1.
+    const voltageGroup = extractedInvoice.voltageGroup || (lead.profile === "home" ? "B1" : "A4");
+    setInvoice({ ...extractedInvoice, voltageGroup });
+    goToStep(2);
   };
 
   const handleInvoiceReviewComplete = (reviewedInvoice: InvoiceExtractedData) => {
     setInvoice(reviewedInvoice);
-    setCurrentStep(3);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    goToStep(3);
   };
 
   const handleTechnicalBaselineComplete = () => {
-    setCurrentStep(4);
+    goToStep(4);
+  };
+
+  const handleSubmitted = () => {
+    setSubmitted(true);
+    setResumedFromDraft(false);
+    clearDiagnosticDraft(browserStorage());
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  // Novo diagnóstico (outra unidade): mantém o contato, zera a fatura.
   const handleRestart = () => {
+    setSubmitted(false);
+    setResumedFromDraft(false);
+    setInvoice(demoMode ? SAMPLE_INVOICE_A4 : EMPTY_INVOICE);
+    setMaxStep(demoMode ? LAST_STEP : 0);
+    goToStep(0);
+  };
+
+  // Recomeçar do zero: descarta o rascunho salvo e os dados preenchidos.
+  const handleDiscardDraft = () => {
+    clearDiagnosticDraft(browserStorage());
+    setResumedFromDraft(false);
+    setLead(EMPTY_LEAD);
+    setInvoice(EMPTY_INVOICE);
+    setMaxStep(0);
     setCurrentStep(0);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    trackValidationEvent("diagnostico_draft_discarded", undefined, {});
+  };
+
+  const handleUseOwnInvoice = () => {
+    setInvoice(EMPTY_INVOICE);
+    goToStep(1);
   };
 
   return (
@@ -242,14 +299,34 @@ export default function DiagnosticoPage() {
           <span className="font-semibold text-[var(--foreground)]">Diagnóstico de Energia</span>
         </div>
 
-        {/* Stepper Progressivo */}
+        {resumedFromDraft ? (
+          <div className="mb-6 p-3.5 rounded-xl bg-[var(--card)] border border-[var(--color-milet-amber)]/30 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2 text-[var(--foreground)]/80">
+              <ArrowCounterClockwise weight="bold" className="w-4 h-4 text-[var(--color-milet-amber)] shrink-0" />
+              <span>
+                <strong className="text-[var(--foreground)]">Continuamos de onde você parou.</strong> Seus dados ficam salvos só neste navegador por até 7 dias.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleDiscardDraft}
+              className="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] font-semibold text-[var(--foreground)]/75 hover:text-[var(--foreground)] hover:border-[var(--color-milet-amber)]/50 transition-colors cursor-pointer"
+            >
+              Recomeçar do zero
+            </button>
+          </div>
+        ) : null}
+
+        {/* Stepper Progressivo: só volta para etapas já alcançadas */}
         <DiagnosticStepper
           currentStep={currentStep}
+          maxStep={maxStep}
           onStepClick={(step) => setCurrentStep(step)}
         />
 
         {/* Telas Dinâmicas do Stepper */}
         <AnimatePresence mode="wait">
+          {hydrated ? (
           <motion.div
             key={currentStep}
             initial={{ opacity: 0, y: 8 }}
@@ -298,9 +375,12 @@ export default function DiagnosticoPage() {
                 proposals={proposals}
                 onBack={() => setCurrentStep(3)}
                 onRestart={handleRestart}
+                onSubmitted={handleSubmitted}
+                onUseOwnInvoice={handleUseOwnInvoice}
               />
             )}
           </motion.div>
+          ) : null}
         </AnimatePresence>
       </main>
 

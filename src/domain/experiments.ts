@@ -13,7 +13,11 @@ export type TelemetryEventName =
   | "invoice_ocr_succeeded"
   | "invoice_ocr_failed"
   | "invoice_review_edited"
-  | "proposal_selected";
+  | "invoice_manual_entry_chosen"
+  | "diagnostico_draft_resumed"
+  | "diagnostico_draft_discarded"
+  | "proposal_selected"
+  | "intake_portal_cta_clicked";
 
 export interface TelemetryEvent {
   event: TelemetryEventName;
@@ -51,7 +55,11 @@ const EVENT_NAMES = new Set<TelemetryEventName>([
   "invoice_ocr_succeeded",
   "invoice_ocr_failed",
   "invoice_review_edited",
-  "proposal_selected"
+  "invoice_manual_entry_chosen",
+  "diagnostico_draft_resumed",
+  "diagnostico_draft_discarded",
+  "proposal_selected",
+  "intake_portal_cta_clicked"
 ]);
 
 export function assignPmeVariant(visitorId: string): PmeVariant {

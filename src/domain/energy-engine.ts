@@ -63,6 +63,30 @@ export function formatCurrencyBRL(value: number): string {
   }).format(value);
 }
 
+const MONTH_PREFIXES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"] as const;
+
+function toPeriod(year: string, month: number): string {
+  return month >= 1 && month <= 12 ? `${year}-${String(month).padStart(2, "0")}` : "";
+}
+
+/** Normaliza o mês de referência lido da fatura para AAAA-MM; vazio quando não reconhecido. */
+export function normalizeInvoicePeriod(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const text = value.trim().toLowerCase();
+
+  const iso = /^(\d{4})-(\d{2})$/.exec(text);
+  if (iso) return toPeriod(iso[1]!, Number(iso[2]));
+
+  const numeric = /^(\d{1,2})[/-](\d{4})$/.exec(text);
+  if (numeric) return toPeriod(numeric[2]!, Number(numeric[1]));
+
+  const named = /^([a-zç]+)[\s/-]+(\d{4})$/.exec(text);
+  if (named) {
+    return toPeriod(named[2]!, MONTH_PREFIXES.indexOf(named[1]!.slice(0, 3) as (typeof MONTH_PREFIXES)[number]) + 1);
+  }
+  return "";
+}
+
 export function validateInvoice(invoice: InvoiceInput): InvoiceValidationErrors {
   const errors: InvoiceValidationErrors = {};
   if (!invoice.consumptionKwh || invoice.consumptionKwh <= 0) {

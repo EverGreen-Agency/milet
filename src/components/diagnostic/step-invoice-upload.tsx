@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { FileArrowUp, ArrowsClockwise, ArrowLeft, ArrowRight, CheckCircle, Warning, PlayCircle, DownloadSimple } from "@phosphor-icons/react";
-import type { InvoiceInput } from "@/domain/energy-engine";
+import { FileArrowUp, ArrowsClockwise, ArrowLeft, ArrowRight, CheckCircle, Warning, PlayCircle, DownloadSimple, PencilSimpleLine } from "@phosphor-icons/react";
+import { normalizeInvoicePeriod, type InvoiceInput } from "@/domain/energy-engine";
 import { trackValidationEvent } from "@/lib/experiment-tracking";
 
 const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
@@ -154,13 +154,17 @@ export function StepInvoiceUpload({ initialInvoice, onBack, onComplete }: StepIn
             trackValidationEvent("invoice_ocr_failed", undefined, {
               code: String(result?.code || `HTTP_${response.status}`)
             });
-            setInvoice((prev) => ({
-              ...prev,
+            // Descarta valores anteriores (inclusive de exemplo): a conferência começa em branco.
+            setInvoice({
+              period: "",
+              consumptionKwh: 0,
+              total: 0,
+              contractedDemandKw: 0,
               fileName: file.name,
               fileKey: result?.fileKey ?? null,
               fileArchived: Boolean(result?.fileArchived),
               extractionSource: "manual-after-ocr-error"
-            }));
+            });
             throw new Error(
               result?.message ||
                 "Não foi possível concluir a leitura automática. Avance para preencher os dados manualmente."
@@ -168,9 +172,10 @@ export function StepInvoiceUpload({ initialInvoice, onBack, onComplete }: StepIn
           }
 
           setReadingStage(3);
-          const voltageGroup = String(result.extracted.voltageGroup || invoice.voltageGroup || "A4");
+          // Campos não lidos ficam vazios para o usuário completar na conferência (sem valores inventados).
+          const voltageGroup = result.extracted.voltageGroup ? String(result.extracted.voltageGroup) : undefined;
           const parsedDemand = Number(result.extracted.contractedDemandKw);
-          const normalizedDemand = voltageGroup.toUpperCase().startsWith("B")
+          const normalizedDemand = voltageGroup?.toUpperCase().startsWith("B")
             ? 0
             : Number.isFinite(parsedDemand) && parsedDemand >= 0
               ? parsedDemand
@@ -182,7 +187,7 @@ export function StepInvoiceUpload({ initialInvoice, onBack, onComplete }: StepIn
 
           const updated: InvoiceExtractedData = {
             distributor: String(result.extracted.distributor),
-            period: String(result.extracted.period || invoice.period || "2026-08"),
+            period: normalizeInvoicePeriod(result.extracted.period),
             consumptionKwh: Number(result.extracted.consumptionKwh),
             total: Number(result.extracted.total),
             contractedDemandKw: normalizedDemand,
@@ -210,7 +215,7 @@ export function StepInvoiceUpload({ initialInvoice, onBack, onComplete }: StepIn
           );
           trackValidationEvent("invoice_ocr_succeeded", undefined, {
             distributor: updated.distributor || "desconhecida",
-            voltageGroup: updated.voltageGroup || "A4",
+            voltageGroup: updated.voltageGroup || "nao-lido",
             warningsCount: warnings.length,
             archivedS3: Boolean(updated.fileArchived)
           });
@@ -296,12 +301,27 @@ export function StepInvoiceUpload({ initialInvoice, onBack, onComplete }: StepIn
       setInvoice(preset.data);
       setIsProcessing(false);
       setReadingStage(0);
-      setStatusMessage(`Passaporte Energético estruturado: ${preset.label}`);
+      setStatusMessage(`Exemplo carregado: ${preset.label}. Ele mostra o fluxo completo, mas não gera protocolo.`);
     }, 1800);
   };
 
+  const hasInvoiceData = Boolean(invoice.fileName || invoice.extractionSource);
+
   const handleContinue = () => {
     onComplete(invoice);
+  };
+
+  // Sem a fatura em mãos: segue para a conferência com os campos em branco para digitar.
+  const handleManualEntry = () => {
+    trackValidationEvent("invoice_manual_entry_chosen", undefined, {});
+    onComplete({
+      period: "",
+      consumptionKwh: 0,
+      total: 0,
+      contractedDemandKw: 0,
+      postalCode: invoice.postalCode,
+      extractionSource: "manual"
+    });
   };
 
   return (
@@ -442,9 +462,12 @@ export function StepInvoiceUpload({ initialInvoice, onBack, onComplete }: StepIn
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--foreground)]/80">
             <PlayCircle weight="fill" className="w-4 h-4 text-[var(--color-milet-amber)]" />
-            <span>Usar fatura de demonstração</span>
+            <span>Só quer conhecer? Veja um exemplo</span>
           </div>
         </div>
+        <p className="text-[11px] text-[var(--foreground)]/60 -mt-2">
+          Os exemplos percorrem todas as etapas, mas não geram protocolo nem propostas reais.
+        </p>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {PRESET_CASES.filter((preset) => preset.id === "padaria" || preset.id === "residencial").map((preset) => {
@@ -501,24 +524,40 @@ export function StepInvoiceUpload({ initialInvoice, onBack, onComplete }: StepIn
       </div>
 
       {/* Botões de Ação */}
-      <div className="flex items-center justify-between pt-4 border-t border-[var(--border)]">
+      <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-[var(--border)]">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-[var(--foreground)]/80 bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--background)] transition-all cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-[var(--foreground)]/80 bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--background)] transition-all cursor-pointer"
         >
           <ArrowLeft weight="bold" className="w-4 h-4" />
           <span>Voltar para Cadastro</span>
         </button>
 
-        <button
-          type="button"
-          onClick={handleContinue}
-          className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl font-semibold text-white milet-amber-gradient shadow-md hover:brightness-105 transition-all duration-200 active:scale-98 cursor-pointer"
-        >
-          <span>Avançar para Conferência</span>
-          <ArrowRight weight="bold" className="w-4 h-4" />
-        </button>
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-3">
+          <button
+            type="button"
+            onClick={handleManualEntry}
+            disabled={isProcessing}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-[var(--foreground)]/80 bg-[var(--card)] border border-[var(--border)] hover:border-[var(--color-milet-amber)]/50 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <PencilSimpleLine weight="bold" className="w-4 h-4" />
+            <span>Sem a fatura agora? Digitar os valores</span>
+          </button>
+
+          {/* Sem fatura, a área de envio acima é a ação principal; o avanço aparece quando há o que conferir. */}
+          {hasInvoiceData ? (
+            <button
+              type="button"
+              onClick={handleContinue}
+              disabled={isProcessing}
+              className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-semibold text-white milet-amber-gradient shadow-md hover:brightness-105 transition-all duration-200 active:scale-98 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <span>Avançar para Conferência</span>
+              <ArrowRight weight="bold" className="w-4 h-4" />
+            </button>
+          ) : null}
+        </div>
       </div>
     </div>
   );

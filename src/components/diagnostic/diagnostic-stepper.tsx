@@ -44,10 +44,12 @@ export const DIAGNOSTIC_STEPS: readonly StepItem[] = [
 
 interface DiagnosticStepperProps {
   currentStep: number;
+  /** Etapa mais avançada já alcançada; as seguintes ficam bloqueadas. */
+  maxStep?: number;
   onStepClick?: (stepIndex: number) => void;
 }
 
-export function DiagnosticStepper({ currentStep, onStepClick }: DiagnosticStepperProps) {
+export function DiagnosticStepper({ currentStep, maxStep = currentStep, onStepClick }: DiagnosticStepperProps) {
   return (
     <nav aria-label="Progresso do Diagnóstico" className="w-full mb-8">
       {/* Mobile progress indicator */}
@@ -68,22 +70,24 @@ export function DiagnosticStepper({ currentStep, onStepClick }: DiagnosticSteppe
       {/* Desktop stepper */}
       <ol className="hidden md:grid grid-cols-5 gap-3">
         {DIAGNOSTIC_STEPS.map((step, index) => {
-          const isDone = index < currentStep;
           const isActive = index === currentStep;
-          const isPending = index > currentStep;
+          const isDone = !isActive && index < Math.max(maxStep, currentStep);
+          const isLocked = index > Math.max(maxStep, currentStep);
 
           return (
             <li key={step.id}>
               <button
                 type="button"
                 onClick={() => onStepClick?.(index)}
+                disabled={isLocked}
                 aria-current={isActive ? "step" : undefined}
-                className={`w-full text-left p-3.5 rounded-xl border transition-all duration-200 flex flex-col gap-1.5 cursor-pointer ${
+                title={isLocked ? "Conclua a etapa atual para avançar" : undefined}
+                className={`w-full text-left p-3.5 rounded-xl border transition-all duration-200 flex flex-col gap-1.5 ${
                   isActive
                     ? "bg-[var(--card)] border-[var(--color-milet-amber)] shadow-xs ring-1 ring-[var(--color-milet-amber)]/20"
-                    : isDone
-                    ? "bg-[var(--card)] border-[var(--border)] hover:border-[var(--color-milet-amber)]/40"
-                    : "bg-[var(--background)] border-[var(--border)] opacity-75 hover:opacity-100 hover:border-[var(--color-milet-amber)]/40"
+                    : isLocked
+                    ? "bg-[var(--background)] border-[var(--border)] opacity-60 cursor-not-allowed"
+                    : "bg-[var(--card)] border-[var(--border)] hover:border-[var(--color-milet-amber)]/40 cursor-pointer"
                 }`}
               >
                 <div className="flex items-center justify-between">

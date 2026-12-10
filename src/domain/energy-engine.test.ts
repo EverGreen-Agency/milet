@@ -8,6 +8,7 @@ import {
   formatCurrencyBRL,
   sanitizeAndCheckExtractedInvoice,
   buildDynamicProposalsForInvoice,
+  normalizeInvoicePeriod,
   type InvoiceInput,
   type ProposalInput,
   type BaselineComponents
@@ -50,6 +51,23 @@ describe("Feature: Energy Baseline Calculation and Diagnostics Engine", () => {
       expect(errors.consumptionKwh).toBe("Informe o consumo do período.");
       expect(errors.total).toBe("Informe o valor total da fatura.");
       expect(errors.period).toBe("Informe o período de referência.");
+    });
+  });
+
+  describe("Rule: Invoice reference month is normalized to AAAA-MM", () => {
+    it("Scenario: Accept AAAA-MM and convert MM/AAAA, MM-AAAA and month names; drop anything else", () => {
+      expect(normalizeInvoicePeriod("2026-08")).toBe("2026-08");
+      expect(normalizeInvoicePeriod(" 08/2026 ")).toBe("2026-08");
+      expect(normalizeInvoicePeriod("8/2026")).toBe("2026-08");
+      expect(normalizeInvoicePeriod("08-2026")).toBe("2026-08");
+      expect(normalizeInvoicePeriod("AGO/2026")).toBe("2026-08");
+      expect(normalizeInvoicePeriod("março 2026")).toBe("2026-03");
+      expect(normalizeInvoicePeriod("2026-13")).toBe("");
+      expect(normalizeInvoicePeriod("13/2026")).toBe("");
+      expect(normalizeInvoicePeriod("xyz/2026")).toBe("");
+      expect(normalizeInvoicePeriod("ontem")).toBe("");
+      expect(normalizeInvoicePeriod(undefined)).toBe("");
+      expect(normalizeInvoicePeriod(202608)).toBe("");
     });
   });
 

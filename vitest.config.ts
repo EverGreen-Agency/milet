@@ -16,6 +16,7 @@ export default defineConfig({
         "src/domain/*.ts",
         "src/app/api/**/*.ts",
         "src/lib/aneel-tariffs.ts",
+        "src/lib/diagnostic-draft.ts",
         "src/lib/experiment-event-store.ts",
         "src/lib/portal-auth.ts",
         "src/lib/postgres.ts",

@@ -24,8 +24,10 @@ interface StepTechnicalBaselineProps {
 }
 
 export function StepTechnicalBaseline({ invoice, leadCity, leadState, onBack, onComplete }: StepTechnicalBaselineProps) {
-  const total = invoice.total || 10920;
-  const kwh = invoice.consumptionKwh || 12480;
+  // A conferência já validou valor e consumo > 0; nada de números de exemplo como reserva.
+  const total = Number(invoice.total) || 0;
+  const kwh = Number(invoice.consumptionKwh) || 0;
+  const demandKw = Number(invoice.contractedDemandKw) || 0;
   const eligibility: EligibilityResult[] = evaluateEligibility(invoice);
   const [aneelTariffs, setAneelTariffs] = useState<AneelTariffView[]>([]);
   const [aneelAgent, setAneelAgent] = useState<string | null>(null);
@@ -106,7 +108,8 @@ export function StepTechnicalBaseline({ invoice, leadCity, leadState, onBack, on
             <span className="text-xs font-sans font-normal text-[var(--foreground)]/50 ml-1">/mês</span>
           </div>
           <p className="text-xs text-[var(--foreground)]/60 pt-1">
-            Gasto médio consolidado com a concessionária {invoice.distributor || "Cemig"} · Tarifa média de R$ {(total / kwh).toFixed(2).replace(".", ",")}/kWh.
+            {invoice.distributor ? `Gasto com a ${invoice.distributor} · ` : ""}
+            {kwh > 0 ? `Tarifa média de R$ ${(total / kwh).toFixed(2).replace(".", ",")}/kWh.` : "Informe o consumo para calcular a tarifa média."}
           </p>
         </div>
 
@@ -120,7 +123,9 @@ export function StepTechnicalBaseline({ invoice, leadCity, leadState, onBack, on
             <span className="text-xs font-sans font-normal text-[var(--foreground)]/50 ml-1">kWh/mês</span>
           </div>
           <p className="text-xs text-[var(--foreground)]/60 pt-1">
-            Demanda contratada de {invoice.contractedDemandKw || 75} kW sob tarifa {invoice.tariffModality || "Verde"}.
+            {demandKw > 0
+              ? `Demanda contratada de ${demandKw} kW${invoice.tariffModality ? ` · ${invoice.tariffModality}` : ""}.`
+              : "Sem demanda contratada (baixa tensão)."}
           </p>
         </div>
       </div>
