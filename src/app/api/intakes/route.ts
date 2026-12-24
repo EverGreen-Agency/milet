@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import crypto from "node:crypto";
+import { describeAttribution, sanitizeAttribution } from "@/domain/attribution";
 import { validateInvoice, type InvoiceInput } from "@/domain/energy-engine";
 import { runPostgresQuery } from "@/lib/postgres";
 import { dispatchIntakeEmails, escapeHtml } from "@/lib/resend-mailer";
@@ -99,6 +100,7 @@ export async function POST(request: Request) {
     const proposalSnapshot = body.selectedProposal && typeof body.selectedProposal === "object"
       ? body.selectedProposal
       : null;
+    const attribution = sanitizeAttribution(body.attribution);
 
     let persisted = false;
     if (process.env.DATABASE_URL) {
@@ -109,13 +111,13 @@ export async function POST(request: Request) {
             company_name, document_number, city, state, distributor,
             consumption_kwh, total_brl, contracted_demand_kw, voltage_group,
             period, tariff_flag, tariff_modality, file_key, selected_proposal_id,
-            proposal_snapshot_json, consent_granted, opt_in_contact, status
+            proposal_snapshot_json, consent_granted, opt_in_contact, status, attribution_json
           ) VALUES (
             $1, $2, $3, $4, $5, $6,
             $7, $8, $9, $10, $11,
             $12, $13, $14, $15,
             $16, $17, $18, $19, $20,
-            $21::jsonb, $22, $23, 'received'
+            $21::jsonb, $22, $23, 'received', $24::jsonb
           )`,
           [
             uuid,
@@ -140,7 +142,8 @@ export async function POST(request: Request) {
             selectedProposalId || null,
             proposalSnapshot ? JSON.stringify(proposalSnapshot) : null,
             Boolean(body.consentGranted),
-            Boolean(body.optInContact)
+            Boolean(body.optInContact),
+            attribution ? JSON.stringify(attribution) : null
           ]
         );
         persisted = dbRes !== null;
@@ -173,6 +176,7 @@ export async function POST(request: Request) {
       period: invoice.period,
       selectedProposalId,
       fileKey,
+      origin: describeAttribution(attribution),
       portalUrl: leadEmail
         ? `${new URL(request.url).origin}/login?email=${encodeURIComponent(leadEmail)}`
         : undefined

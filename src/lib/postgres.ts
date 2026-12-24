@@ -66,6 +66,7 @@ export async function ensurePublicPersistenceSchema(pool: Pool): Promise<void> {
       owner_name varchar(120) NOT NULL DEFAULT 'Backoffice Milet',
       has_blocker boolean NOT NULL DEFAULT false,
       pending_action text,
+      attribution_json jsonb,
       created_at timestamptz NOT NULL DEFAULT now()
     );
 
@@ -73,7 +74,8 @@ export async function ensurePublicPersistenceSchema(pool: Pool): Promise<void> {
       ADD COLUMN IF NOT EXISTS stage varchar(64) NOT NULL DEFAULT 'Triagem',
       ADD COLUMN IF NOT EXISTS owner_name varchar(120) NOT NULL DEFAULT 'Backoffice Milet',
       ADD COLUMN IF NOT EXISTS has_blocker boolean NOT NULL DEFAULT false,
-      ADD COLUMN IF NOT EXISTS pending_action text;
+      ADD COLUMN IF NOT EXISTS pending_action text,
+      ADD COLUMN IF NOT EXISTS attribution_json jsonb;
 
     CREATE TABLE IF NOT EXISTS funnel_events (
       id bigserial PRIMARY KEY,

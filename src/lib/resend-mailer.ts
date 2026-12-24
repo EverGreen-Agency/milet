@@ -23,6 +23,8 @@ export interface IntakeNotificationPayload {
   period: string;
   selectedProposalId?: string;
   fileKey?: string | null;
+  /** De onde veio a visita (campanha, rede social ou acesso direto). */
+  origin?: string;
   /** Página de login com o e-mail preenchido, para o cliente acompanhar o caso no portal. */
   portalUrl?: string;
 }
@@ -124,6 +126,7 @@ function buildTeamHtml(input: IntakeNotificationPayload): string {
       ${row("Período", input.period)}
       ${row("Cenário Selecionado", input.selectedProposalId)}
       ${row("Chave S3", input.fileKey)}
+      ${row("Origem", input.origin)}
     </table>
   `;
 }

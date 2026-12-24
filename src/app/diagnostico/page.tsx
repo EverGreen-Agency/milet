@@ -15,6 +15,7 @@ import { DiagnosticSuccess } from "@/components/diagnostic/diagnostic-success";
 import { buildDynamicProposalsForInvoice, type NormalizedProposal } from "@/domain/energy-engine";
 import { assignPmeVariant } from "@/domain/experiments";
 import { getValidationSessionId, trackValidationEvent } from "@/lib/experiment-tracking";
+import { readAttribution } from "@/lib/attribution-storage";
 import {
   clearDiagnosticDraft,
   loadDiagnosticDraft,
@@ -252,7 +253,8 @@ export default function DiagnosticoPage() {
           selectedProposalId: selectedProposal?.id,
           selectedProposal,
           consentGranted: validatedLead.consentDataProcessing,
-          optInContact: validatedLead.optInContact
+          optInContact: validatedLead.optInContact,
+          attribution: readAttribution()
         })
       });
       const data = await res.json();

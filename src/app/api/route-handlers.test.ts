@@ -533,7 +533,10 @@ describe("Feature: Next.js Route Handlers", () => {
             selectedProposalId: "PROP-1",
             selectedProposal: { id: "PROP-1" },
             consentGranted: true,
-            optInContact: true
+            optInContact: true,
+            attribution: {
+              first: { source: "instagram", medium: "social", campaign: "hora-certa", landingPath: "/hora-certa", at: "2026-12-23T12:00:00.000Z", extra: "x" }
+            }
           })
         })
       );
@@ -542,6 +545,14 @@ describe("Feature: Next.js Route Handlers", () => {
       expect(okData.persisted).toBe(true);
       expect(okData.emailDelivered).toBe(true);
       expect(querySpy).toHaveBeenCalledTimes(2);
+      // A origem da visita é gravada já validada (sem campos desconhecidos) e aparece no e-mail da equipe.
+      const insertParams = querySpy.mock.calls[0]![1] as unknown[];
+      expect(JSON.parse(String(insertParams[23]))).toEqual({
+        first: { source: "instagram", medium: "social", campaign: "hora-certa", landingPath: "/hora-certa", at: "2026-12-23T12:00:00.000Z" },
+        last: { source: "instagram", medium: "social", campaign: "hora-certa", landingPath: "/hora-certa", at: "2026-12-23T12:00:00.000Z" }
+      });
+      const teamEmail = (globalThis.fetch as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls[0]![1];
+      expect(String(teamEmail.body)).toContain("instagram / social / hora-certa (entrada: /hora-certa)");
 
       // Cover teamNotified=false with acknowledgementSent=true and DB update catch branch
       globalThis.fetch = vi
@@ -829,6 +840,7 @@ describe("Feature: Next.js Route Handlers", () => {
       expect(getDbRes.status).toBe(200);
       expect(getDbData.storage).toBe("postgres");
       expect(getDbData.funnelCounts.pme_landing_view).toBe(1);
+      expect(getDbData.funnelBySource).toEqual({ "sem-origem": { pme_landing_view: 1 } });
 
       querySpy.mockResolvedValueOnce(null);
       const getNullRes = await experimentsGet();

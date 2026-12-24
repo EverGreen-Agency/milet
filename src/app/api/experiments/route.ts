@@ -28,8 +28,9 @@ export async function GET() {
         visitor_id: string;
         variant: PmeVariant | null;
         occurred_at: Date;
+        first_source: string | null;
       }>(
-        "SELECT event_name, visitor_id, variant, occurred_at FROM funnel_events ORDER BY occurred_at DESC LIMIT 2000"
+        "SELECT event_name, visitor_id, variant, occurred_at, metadata_json->>'first_source' AS first_source FROM funnel_events ORDER BY occurred_at DESC LIMIT 2000"
       );
 
       if (result) {
@@ -45,11 +46,20 @@ export async function GET() {
           funnelCounts[ev.event] = (funnelCounts[ev.event] ?? 0) + 1;
         }
 
+        // Mesmo funil, separado pela origem da primeira visita (campanha ou rede social).
+        const funnelBySource: Record<string, Record<string, number>> = {};
+        for (const row of result.rows) {
+          const source = row.first_source || "sem-origem";
+          const counts = (funnelBySource[source] ??= {});
+          counts[row.event_name] = (counts[row.event_name] ?? 0) + 1;
+        }
+
         return NextResponse.json({
           storage: "postgres",
           message: "Eventos persistidos no PostgreSQL (janela dos últimos 2.000 eventos).",
           pme: summarizePmeExperiment(events),
           funnelCounts,
+          funnelBySource,
           totalEvents: events.length
         });
       }

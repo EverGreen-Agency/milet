@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AnalyticsConsent } from "@/components/analytics-consent";
+import { AttributionCapture } from "@/components/attribution-capture";
 
 export const metadata: Metadata = {
   title: "Milet | Transparência Radical no Mercado Livre de Energia",
@@ -46,6 +47,7 @@ export default function RootLayout({
       </head>
       <body className="min-h-screen bg-[var(--background)] text-[var(--foreground)] selection:bg-[var(--color-milet-amber)] selection:text-white">
         {children}
+        <AttributionCapture />
         <AnalyticsConsent />
       </body>
     </html>
