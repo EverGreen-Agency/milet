@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Milet | Energia em Mais Liberdade",
     description: "Compare propostas reais e descubra seu potencial de economia sem comissões ocultas.",
-    url: "https://milet.vercel.app",
+    url: "https://www.usemilet.com.br",
     siteName: "Milet",
     locale: "pt_BR",
     type: "website"

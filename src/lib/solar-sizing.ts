@@ -82,7 +82,7 @@ export async function resolveSolarCoordinates(
     try {
       const nomRes = await httpFetch(
         `https://nominatim.openstreetmap.org/search?format=json&countrycodes=br&limit=1&q=${encodeURIComponent(query)}`,
-        { headers: { "User-Agent": "MiletEnergia/1.0 (https://milet.vercel.app)" } }
+        { headers: { "User-Agent": "MiletEnergia/1.0 (https://www.usemilet.com.br)" } }
       );
       if (nomRes.ok) {
         const rows = (await nomRes.json()) as Array<{ lat?: string; lon?: string }>;
