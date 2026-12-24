@@ -1,5 +1,5 @@
 # Plano de Vídeos Curtos e Distribuição — Milet
-**Data:** 17 de dezembro de 2026 · **Estado:** os 11 vídeos foram produzidos em 17/12 (`videos-redes/`, fora do git) e estão no Social Studio, workspace Milet, peças 06 a 16, com legendas por rede; o kit de textos está em `videos-redes/KIT_DE_POSTAGEM.md`. Nada foi publicado. O S04 aguarda a confirmação da frase sobre o login de demonstração.
+**Data:** 17 de dezembro de 2026 (lote 2 em 24/12) · **Estado:** 17 vídeos produzidos (`videos-redes/`, fora do git) e no Social Studio, workspace Milet: peças 06 a 16 (lote 1) e 17 a 22 (lote 2, seção 10); o kit de textos está em `videos-redes/KIT_DE_POSTAGEM.md`. Nada foi publicado. O S04 aguarda a confirmação da frase sobre o login de demonstração; S12, S13 e S15 aguardam o deploy de `/hora-certa`.
 **Base de conteúdo:** `/roadmap`, `/build-in-public` (changelog `#008` a `#011`), roteiro do pitch N2 e vídeo kinetic do South Summit.
 
 ---
@@ -263,7 +263,9 @@ O valor (R$ 10.920) é o da fatura de demonstração que o próprio produto most
 
 Métrica por vídeo: **retenção aos 3 s**, **conclusão**, **cliques no link**, depois **diagnósticos iniciados e concluídos**. Os números de CAC, preço e conversão continuam incógnitas até haver dados (regra do plano de 30 dias).
 
-⚠ **Pré-requisito técnico:** a telemetria de funil (`/api/experiments`, tabela `funnel_events`) **não registra UTM nem origem** do visitante. Sem isso, não dá para saber qual vídeo trouxe cada diagnóstico. Proposta: gravar `utm_source`, `utm_medium` e `utm_campaign` na primeira visita, **somente após o opt-in já existente** (LGPD), e usar links como `usemilet.com.br/diagnostico?utm_source=instagram&utm_medium=short&utm_campaign=s01`. É uma mudança pequena, mas é código de produção; só faço com a sua autorização.
+**Origem das visitas (implementado em 23/12, commit `8f7ce92`):** o navegador guarda a primeira e a última visita de campanha (`utm_*`, domínio de quem indicou e página de entrada; nada que identifique a pessoa). Essa origem só sai do navegador junto com o diagnóstico enviado (gravada em `public_intakes.attribution_json` e mostrada no e-mail da equipe) e nos eventos do funil quando a pessoa aceitou as métricas. `GET /api/experiments` traz o funil separado por origem (`funnelBySource`).
+
+**Convenção de links:** `https://www.usemilet.com.br<página>?utm_source=<rede>&utm_medium=social&utm_campaign=<pasta do vídeo>`, por exemplo `…/hora-certa?utm_source=linkedin&utm_medium=social&utm_campaign=s12-hora-certa`. Na bio do Instagram e do TikTok: `utm_medium=bio`. Quem digita o endereço visto no vídeo aparece como acesso direto, com a página de entrada (por isso os vídeos da Hora Certa mostram `/hora-certa`).
 
 ---
 
@@ -275,3 +277,36 @@ Métrica por vídeo: **retenção aos 3 s**, **conclusão**, **cliques no link**
 4. **Piloto:** montar **S01** de ponta a ponta e você assiste antes de eu fazer os outros dez.
 5. **Legendas** queimadas e trilha curta com efeitos sonoros do projeto (`soft-pop`, `ui-click`).
 6. **Publicação** só por você, ou com o seu "pode publicar" explícito para cada post.
+
+---
+
+## 10. Lote 2 · Milet Explica (24/12/2026)
+
+**Por quê:** o Short de referência sobre a Tarifa Hora Certa (canal com 1.550 inscritos) fez 454 mil visualizações e 2.500 comentários em 5 dias. Explicar a notícia de energia com dado e fonte é a promessa da Milet em forma de conteúdo: clareza e neutralidade. A série **Milet Explica** usa a identidade da marca (mapa noturno da NASA em âmbar sobre carvão, cabeçalho "Milet explica", fonte citada em toda cena) e sempre o ângulo do pequeno negócio, com uma pergunta para os comentários.
+
+**Formato mapa** (S12, S13): uma câmera contínua sobre o Brasil à noite, montada com o mosaico NASA Black Marble 2016 e as malhas do IBGE (`videos-redes/_assets/maps/build_map.py` e `_tools/map_layers.py`). Os demais seguem o kinetic aprovado no S01, centralizado.
+
+| Peça | Vídeo | Duração | Fonte principal | Estado no Studio |
+|---|---|---|---|---|
+| 17 | **S12 · Tarifa Hora Certa: sua empresa entra?** (mapa) | 81 s | Páginas da ANEEL de 11/12/2026 | aguarda deploy de `/hora-certa` |
+| 18 | **S13 · As duas regras de 2027 a 2031** (mapa) | 63 s | Decreto 13.097/2026 e ANEEL | aguarda deploy |
+| 19 | **S15 · Placa solar e a Hora Certa** | 41 s | ANEEL, página de geração própria | aguarda deploy |
+| 20 | **S16 · Bandeira verde em janeiro** | 37 s | Agência Brasil, 23/12/2026 | pronto · postar até o começo de janeiro |
+| 21 | **S17 · Ultrapassagem de demanda** | 44 s | REN ANEEL 1.000/2021, arts. 294 e 301 | pronto |
+| 22 | **S18 · Por que a Milet não vende energia** | 32 s | Texto do próprio site (remuneração fixa) | pronto |
+
+**Adiado: S14 · Onde a luz é mais cara no Brasil.** Os dados abertos da ANEEL (tarifa B3 convencional vigente em 23/12, 100 distribuidoras) põem pequenas cooperativas rurais nos dois extremos do ranking. Um ranking justo exige separar concessionárias de permissionárias e ligar cada distribuidora ao estado; fica para um próximo lote.
+
+### Roteiros do lote 2 (locução final, sem as marcações de tom)
+
+**S12** · Numa conta de seiscentos quilowatts-hora, a mesma energia pode custar 490 ou 591 reais. Só muda o horário. É a Tarifa Hora Certa, que a ANEEL aprovou no dia 11 de dezembro. Nos dias úteis, o dia vira três faixas. Três horas seguidas no começo da noite, a ponta, ficam mais caras. Uma hora antes e uma depois têm preço intermediário. O resto do dia fica mais barato, e sábado, domingo e feriado também. Quem entra é a baixa tensão, pela média de consumo dos últimos 12 meses: a partir de 1.800 kWh por mês, em abril de 2028. A partir de 1.000, em 2029. A partir de 500, em 2031. São cerca de 5,7 milhões de unidades: casas, mercadinhos, padarias e pequenas indústrias. Antes de cobrar, a distribuidora manda pelo menos três contas só para comparar. Tarifa social e pré-pagamento ficam de fora. Para o pequeno negócio, a conta passa a depender da rotina. A padaria que assa de madrugada tende a pagar menos. O restaurante que lota no jantar tende a pagar mais. E quem preferir pode ficar até três anos numa tarifa plana, com preço único um pouco mais alto. Quer saber se a sua empresa entra, e quando? Faça o teste em usemilet.com.br/hora-certa. E me conta nos comentários: a sua empresa consegue mudar o horário de uso?
+
+**S13** · Entre 2027 e 2031, a conta de luz do pequeno negócio vai mudar duas vezes. A primeira mudança: a partir de 25 de novembro de 2027, comércio e indústria ligados em baixa tensão vão poder escolher de quem compram energia. É o mercado livre chegando à baixa tensão. As residências entram um ano depois. A segunda: a Tarifa Hora Certa. A partir de abril de 2028, quem consome mais passa a pagar a energia conforme o horário, em etapas, até 2031. Juntas, as duas mudam a pergunta. Não é só de quem comprar. É também quando usar. Uma padaria que assa de madrugada e um restaurante que lota no jantar vão ter respostas diferentes. Com tanta regra nova, a melhor escolha vai depender do seu horário, da sua distribuidora e do seu contrato. É isso que a Milet compara: tudo no custo total, na mesma régua. Comece descobrindo se a sua empresa entra na Hora Certa, em usemilet.com.br/hora-certa. E você: já sabe em que horário a sua empresa mais gasta energia?
+
+**S15** · Tem placa solar? A Tarifa Hora Certa também vale para você. A régua é a mesma: 1.800 kWh por mês em 2028, 1.000 em 2029, 500 em 2031. Só que conta a energia que vem da rede antes dos créditos, ou a que você injeta. Quem pediu a conexão até 7 de janeiro de 2023 pode ficar numa tarifa plana até o fim de 2045. Sistemas novos entram direto, sem essa opção. E atenção: pelas simulações da ANEEL, dois em cada três desses consumidores pagariam mais, em média 118 reais por mês, em 2028. Antes de instalar, faça a conta. Teste em usemilet.com.br/hora-certa.
+
+**S16** · A ANEEL confirmou: a bandeira de janeiro é verde. É o quarto mês seguido, graças às chuvas e ao bom nível dos reservatórios. Mas bandeira verde não quer dizer conta mais barata. Quer dizer só que não tem cobrança extra. Na amarela, cada 100 kWh custam R$ 1,88 a mais. Na vermelha, até R$ 7,87. Para uma empresa que gasta 1.000 kWh por mês, a vermelha 2 somaria uns 79 reais na conta. Quando a bandeira muda, a sua conta sente. Siga a Milet para saber a bandeira todo mês. E veja o seu diagnóstico grátis em usemilet.com.br.
+
+**S17** · Na conta da indústria, tem um número que custa caro dos dois lados: a demanda contratada. É a potência que a empresa reserva na distribuidora, em quilowatts. Se você usa menos, paga a contratada do mesmo jeito. Se passa mais de 5%, vem a ultrapassagem: tudo o que passou da contratada é cobrado em dobro. Exemplo ilustrativo: contratou 100 kW e mediu 110. Os 10 a mais entram na conta normal e ainda geram uma cobrança extra de duas vezes a tarifa de demanda. Com uma tarifa de 30 reais por quilowatt, são 600 reais de ultrapassagem no mês, por um pico de 15 minutos. A Milet lê a demanda contratada da sua fatura. Confira a sua no diagnóstico grátis em usemilet.com.br.
+
+**S18** · A Milet não vende energia. Parece estranho para quem quer ajudar você a pagar menos? É de propósito. No mercado, quem indica uma proposta costuma ganhar uma comissão da comercializadora: um percentual que você não vê, e que cresce com contratos maiores e mais longos. Na Milet, a remuneração é fixa, igual para todos os fornecedores, e aparece na comparação. Nenhuma oferta paga para aparecer primeiro. Assim, você vê o custo total de cada proposta, sem ninguém empurrar nada. Compare em usemilet.com.br.
