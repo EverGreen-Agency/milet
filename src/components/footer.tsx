@@ -31,6 +31,11 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/hora-certa" className="hover:text-[var(--color-milet-amber)] transition-colors">
+                  Tarifa Hora Certa: sua empresa entra?
+                </Link>
+              </li>
+              <li>
                 <Link href="/parceiros" className="hover:text-[var(--color-milet-amber)] transition-colors">
                   Portal de Parceiros (KYC)
                 </Link>

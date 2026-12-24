@@ -17,7 +17,9 @@ export type TelemetryEventName =
   | "diagnostico_draft_resumed"
   | "diagnostico_draft_discarded"
   | "proposal_selected"
-  | "intake_portal_cta_clicked";
+  | "intake_portal_cta_clicked"
+  | "hora_certa_checked"
+  | "hora_certa_cta_clicked";
 
 export interface TelemetryEvent {
   event: TelemetryEventName;
@@ -59,7 +61,9 @@ const EVENT_NAMES = new Set<TelemetryEventName>([
   "diagnostico_draft_resumed",
   "diagnostico_draft_discarded",
   "proposal_selected",
-  "intake_portal_cta_clicked"
+  "intake_portal_cta_clicked",
+  "hora_certa_checked",
+  "hora_certa_cta_clicked"
 ]);
 
 export function assignPmeVariant(visitorId: string): PmeVariant {
